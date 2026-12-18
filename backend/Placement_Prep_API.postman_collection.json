@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Placement Preparation & Progress Tracking Platform API",
-    "description": "Postman collection for Phase 1 & Phase 2 endpoints (Health, Authentication, and Student Profile).",
+    "description": "Postman collection for Placement Preparation & Progress Tracking Platform API (Phases 1-7).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -486,6 +486,328 @@
               "raw": "{{base_url}}/api/skills/1",
               "host": ["{{base_url}}"],
               "path": ["api", "skills", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mock Interviews",
+      "item": [
+        {
+          "name": "Add Mock Interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interview_date\": \"2026-12-18\",\n  \"company_name\": \"Acme Tech\",\n  \"interview_type\": \"Technical\",\n  \"technical_score\": 8.5,\n  \"problem_solving_score\": 8.0,\n  \"communication_score\": 8.5,\n  \"hr_score\": 9.0,\n  \"feedback\": \"Strong problem-solving approach and clear communication.\",\n  \"improvement_notes\": \"Review time complexity trade-offs on graph problems.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/interviews",
+              "host": ["{{base_url}}"],
+              "path": ["api", "interviews"]
+            }
+          }
+        },
+        {
+          "name": "List Mock Interviews (Filter, Sort & Paginate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/interviews?page=1&per_page=10&sort_by=interview_date&sort_order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "interviews"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "10" },
+                { "key": "sort_by", "value": "interview_date" },
+                { "key": "sort_order", "value": "desc" },
+                { "key": "interview_type", "value": "Technical", "disabled": true },
+                { "key": "company_name", "value": "Acme", "disabled": true },
+                { "key": "start_date", "value": "2026-12-01", "disabled": true },
+                { "key": "end_date", "value": "2026-12-31", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Mock Interview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/interviews/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "interviews", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Mock Interview",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technical_score\": 9.0,\n  \"improvement_notes\": \"Completed follow-up system design review.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/interviews/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "interviews", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Mock Interview",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/interviews/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "interviews", "1"]
+            }
+          }
+        },
+        {
+          "name": "Get Mock Interview Analytics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/interviews/analytics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "interviews", "analytics"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aptitude Tracker",
+      "item": [
+        {
+          "name": "Add Aptitude Test",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"test_date\": \"2026-12-18\",\n  \"category\": \"Quantitative Aptitude\",\n  \"total_questions\": 30,\n  \"correct_answers\": 24,\n  \"incorrect_answers\": 6,\n  \"score\": 22.5,\n  \"time_taken\": 28\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/aptitude",
+              "host": ["{{base_url}}"],
+              "path": ["api", "aptitude"]
+            }
+          }
+        },
+        {
+          "name": "List Aptitude Tests (Filter, Search & Paginate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/aptitude?page=1&per_page=10&sort_by=test_date&sort_order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "aptitude"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "10" },
+                { "key": "sort_by", "value": "test_date" },
+                { "key": "sort_order", "value": "desc" },
+                { "key": "category", "value": "Quantitative Aptitude", "disabled": true },
+                { "key": "start_date", "value": "2026-12-01", "disabled": true },
+                { "key": "end_date", "value": "2026-12-31", "disabled": true },
+                { "key": "search", "value": "Quantitative", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Aptitude Test",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/aptitude/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "aptitude", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Aptitude Test",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correct_answers\": 26,\n  \"incorrect_answers\": 4,\n  \"score\": 25.0\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/aptitude/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "aptitude", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Aptitude Test",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/aptitude/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "aptitude", "1"]
+            }
+          }
+        },
+        {
+          "name": "Get Aptitude Analytics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/aptitude/analytics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "aptitude", "analytics"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Goals & Progress Tracking",
+      "item": [
+        {
+          "name": "Create Goal",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Solve 20 Graph Problems\",\n  \"description\": \"Practice BFS, DFS, Dijkstra, and topological sort.\",\n  \"goal_type\": \"Weekly\",\n  \"target_value\": 20,\n  \"current_progress\": 0,\n  \"start_date\": \"2026-12-18\",\n  \"deadline\": \"2026-12-25\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/goals",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals"]
+            }
+          }
+        },
+        {
+          "name": "List Goals (Filter, Search & Paginate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/goals?page=1&per_page=10&sort_by=deadline&sort_order=asc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "10" },
+                { "key": "sort_by", "value": "deadline" },
+                { "key": "sort_order", "value": "asc" },
+                { "key": "goal_type", "value": "Weekly", "disabled": true },
+                { "key": "status", "value": "In Progress", "disabled": true },
+                { "key": "deadline", "value": "2026-12-25", "disabled": true },
+                { "key": "search", "value": "Graph", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Goal (with Progress History)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/goals/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Goal",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_value\": 25,\n  \"deadline\": \"2026-12-28\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/goals/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals", "1"]
+            }
+          }
+        },
+        {
+          "name": "Log Goal Progress",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"progress_increment\": 5,\n  \"notes\": \"Solved 5 BFS/DFS problems\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/goals/1/progress",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals", "1", "progress"]
+            }
+          }
+        },
+        {
+          "name": "Delete Goal",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/goals/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals", "1"]
+            }
+          }
+        },
+        {
+          "name": "Get Goal Analytics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/goals/analytics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "goals", "analytics"]
             }
           }
         }

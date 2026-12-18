@@ -480,7 +480,7 @@ Uploads or replaces the student's resume file.
 
 ### 6.2 `GET /api/interviews`
 - **Auth:** JWT Required
-- **Query Params:** `page`, `per_page`, `interview_type`, `company_name`, `sort_by` (`interview_date` | `created_at`), `sort_order`.
+- **Query Params:** `page`, `per_page`, `interview_type`, `company_name` (alias `company`), `start_date` (`YYYY-MM-DD`), `end_date` (`YYYY-MM-DD`), `sort_by` (`interview_date` | `created_at`), `sort_order`.
 - **Success Response (`200 OK`):** Paginated list of interview objects + `meta`.
 
 ### 6.3 `GET /api/interviews/{id}`
@@ -515,13 +515,24 @@ Uploads or replaces the student's resume file.
       "hr_score": 8.5,
       "overall_score": 8.0
     },
+    "highest_overall_score": 8.75,
+    "by_company": [
+      { "company_name": "Acme Tech", "count": 3, "average_overall_score": 8.1 }
+    ],
     "by_type": [
       { "interview_type": "Technical", "count": 3, "average_overall_score": 7.9 }
     ],
     "recent_trend": [
       { "interview_date": "2026-12-10", "overall_score": 7.25 },
       { "interview_date": "2026-12-17", "overall_score": 8.5 }
-    ]
+    ],
+    "recent_interviews": [],
+    "areas_requiring_improvement": {
+      "weakest_dimension": "problem_solving_score",
+      "weakest_average_score": 7.5,
+      "low_scoring_dimensions": [],
+      "recent_improvement_notes": []
+    }
   }
 }
 ```
@@ -538,14 +549,15 @@ Uploads or replaces the student's resume file.
   - `total_questions` (`integer`, **required**, `>= 1`)
   - `correct_answers` (`integer`, **required**, `>= 0`)
   - `incorrect_answers` (`integer`, **required**, `>= 0`, and `correct_answers + incorrect_answers <= total_questions`)
-  - `score` (`number`, **required**, `>= 0`)
+  - `unattempted_questions` (`integer`, optional, `>= 0`; if supplied, `correct_answers + incorrect_answers + unattempted_questions` must equal `total_questions`)
+  - `score` (`number`, **required**, `0.00..9999.99`)
   - `time_taken` (`integer`, **required**, `>= 1`, minutes)
-- **Success Response (`201 Created`):** Created test record + derived `unattempted_questions` and `accuracy_percentage`.
+- **Success Response (`201 Created`):** Created test record + derived `attempted_questions`, `unattempted_questions`, and `accuracy_percentage` (`round((correct_answers / attempted_questions) * 100, 2)` when `attempted_questions > 0`, else `0.0`).
 - **Errors:** `400`, `401`.
 
 ### 7.2 `GET /api/aptitude`
 - **Auth:** JWT Required
-- **Query Params:** `page`, `per_page`, `category`, `sort_by` (`test_date` | `score`), `sort_order`.
+- **Query Params:** `page`, `per_page`, `category`, `start_date` (`YYYY-MM-DD`), `end_date` (`YYYY-MM-DD`), `search` (matches `category`), `sort_by` (`test_date` | `score` | `created_at`), `sort_order`.
 - **Success Response (`200 OK`):** Paginated list of aptitude tests + `meta`.
 
 ### 7.3 `GET /api/aptitude/{id}`
@@ -573,19 +585,34 @@ Uploads or replaces the student's resume file.
   "message": "Aptitude analytics retrieved successfully",
   "data": {
     "total_tests": 8,
+    "total_questions": 240,
     "total_questions_attempted": 240,
     "total_correct": 192,
+    "total_incorrect": 48,
+    "total_unattempted": 0,
     "overall_accuracy_percentage": 80.0,
     "average_score": 24.0,
+    "highest_score": 29.0,
     "average_time_taken_minutes": 28.5,
     "by_category": [
       {
         "category": "Quantitative Aptitude",
         "tests_count": 3,
+        "total_questions_attempted": 90,
+        "total_correct": 75,
         "accuracy_percentage": 83.33,
         "average_score": 25.0
       }
-    ]
+    ],
+    "category_performance": {},
+    "weekly_activity": [],
+    "monthly_activity": [],
+    "recent_tests": [],
+    "areas_requiring_improvement": {
+      "weakest_category": "Logical Reasoning",
+      "weakest_accuracy_percentage": 60.0,
+      "low_accuracy_categories": []
+    }
   }
 }
 ```
@@ -610,7 +637,7 @@ Uploads or replaces the student's resume file.
 
 ### 8.2 `GET /api/goals`
 - **Auth:** JWT Required
-- **Query Params:** `page`, `per_page`, `goal_type`, `status`, `sort_by` (`deadline` | `created_at`), `sort_order`.
+- **Query Params:** `page`, `per_page`, `goal_type`, `status`, `deadline` (`YYYY-MM-DD`), `start_date` (`YYYY-MM-DD`), `end_date` (`YYYY-MM-DD`), `search` (matches `title`), `sort_by` (`deadline` | `created_at`), `sort_order`.
 - **Success Response (`200 OK`):** Paginated list of goals + `meta`.
 
 ### 8.3 `GET /api/goals/{id}`
@@ -660,6 +687,32 @@ Logs an incremental progress update in `goal_progress_history` and updates `goal
 }
 ```
 - **Errors:** `400`, `401`, `403`, `404`.
+
+### 8.7 `GET /api/goals/analytics`
+- **Auth:** JWT Required
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Goal analytics retrieved successfully",
+  "data": {
+    "total_goals": 5,
+    "completed_goals": 2,
+    "in_progress_goals": 2,
+    "not_started_goals": 1,
+    "missed_goals": 0,
+    "overdue_goals": 0,
+    "overall_completion_percentage": 68.5,
+    "daily_summary": {},
+    "weekly_summary": {},
+    "monthly_summary": {},
+    "by_type": [],
+    "completion_trends": [],
+    "upcoming_deadlines": [],
+    "recent_progress_updates": []
+  }
+}
+```
 
 ---
 

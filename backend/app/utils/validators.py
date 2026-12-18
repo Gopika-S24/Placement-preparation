@@ -1,16 +1,20 @@
 from datetime import date
+import math
 import re
 from urllib.parse import urlparse
 
 from flask import request
 from flask_jwt_extended import get_jwt_identity
 
+from app.models.aptitude_test import APTITUDE_CATEGORIES
 from app.models.dsa_problem import (
     DSA_DIFFICULTIES,
     DSA_PLATFORMS,
     DSA_STATUSES,
     DSA_TOPICS,
 )
+from app.models.goal import GOAL_STATUSES, GOAL_TYPES
+from app.models.mock_interview import INTERVIEW_TYPES
 from app.models.project import PROJECT_STATUSES
 from app.models.technical_skill import PROFICIENCY_LEVELS, SKILL_CATEGORIES
 
@@ -493,6 +497,384 @@ def validate_skill_query_params(args) -> tuple[dict, dict[str, str]]:
             valid_val = _validate_enum(val, allowed, field, errors)
             if valid_val is not None:
                 params[field] = valid_val
+
+    search = args.get("search")
+    if search is not None and search.strip():
+        params["search"] = search.strip()
+
+    return params, errors
+
+
+INTERVIEW_SCORE_FIELDS = (
+    "technical_score",
+    "problem_solving_score",
+    "communication_score",
+    "hr_score",
+)
+
+
+def validate_interview_payload(payload: dict, is_create: bool) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize mock interview payloads for create (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "interview_date" in payload:
+        parsed_date = _parse_iso_date(payload["interview_date"], "interview_date", errors)
+        if parsed_date is not None:
+            cleaned["interview_date"] = parsed_date
+    elif is_create:
+        errors["interview_date"] = "interview_date is required"
+
+    if "company_name" in payload:
+        company = _normalize_optional_str(payload["company_name"])
+        if (
+            company is None
+            or not isinstance(company, str)
+            or len(company) < 2
+            or len(company) > 150
+        ):
+            errors["company_name"] = "company_name must be between 2 and 150 characters"
+        else:
+            cleaned["company_name"] = company
+    elif is_create:
+        errors["company_name"] = "company_name is required"
+
+    if "interview_type" in payload:
+        val = _validate_enum(
+            payload["interview_type"], INTERVIEW_TYPES, "interview_type", errors
+        )
+        if val is not None:
+            cleaned["interview_type"] = val
+    elif is_create:
+        errors["interview_type"] = "interview_type is required"
+
+    for score_field in INTERVIEW_SCORE_FIELDS:
+        if score_field not in payload:
+            if is_create:
+                errors[score_field] = f"{score_field} is required"
+            continue
+
+        raw_score = payload[score_field]
+        if (
+            isinstance(raw_score, bool)
+            or not isinstance(raw_score, (int, float))
+            or not math.isfinite(raw_score)
+        ):
+            errors[score_field] = f"{score_field} must be a number between 0.00 and 10.00"
+        elif raw_score < 0.0 or raw_score > 10.0:
+            errors[score_field] = f"{score_field} must be between 0.00 and 10.00"
+        else:
+            cleaned[score_field] = round(float(raw_score), 2)
+
+    for text_field in ("feedback", "improvement_notes"):
+        if text_field not in payload:
+            continue
+        text_val = _normalize_optional_str(payload[text_field])
+        if text_val is None:
+            cleaned[text_field] = None
+        elif not isinstance(text_val, str) or len(text_val) > 5000:
+            errors[text_field] = f"{text_field} must be a string up to 5000 characters"
+        else:
+            cleaned[text_field] = text_val
+
+    return cleaned, errors
+
+
+def validate_interview_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate pagination, filtering, and sorting query params for GET /api/interviews."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    _parse_pagination_and_sort(
+        args, ("interview_date", "created_at"), "interview_date", params, errors
+    )
+
+    interview_type = args.get("interview_type")
+    if interview_type is not None and interview_type.strip():
+        valid_type = _validate_enum(
+            interview_type, INTERVIEW_TYPES, "interview_type", errors
+        )
+        if valid_type is not None:
+            params["interview_type"] = valid_type
+
+    company_name = args.get("company_name") or args.get("company")
+    if company_name is not None and company_name.strip():
+        params["company_name"] = company_name.strip()
+
+    for date_field in ("start_date", "end_date"):
+        raw_d = args.get(date_field)
+        if raw_d is not None and raw_d.strip():
+            parsed = _parse_iso_date(raw_d, date_field, errors)
+            if parsed is not None:
+                params[date_field] = parsed
+
+    if "start_date" in params and "end_date" in params:
+        if params["start_date"] > params["end_date"]:
+            errors["start_date"] = "start_date must be on or before end_date"
+
+    return params, errors
+
+
+def _validate_int_field(
+    payload: dict, field: str, min_val: int, is_create: bool, errors: dict[str, str]
+) -> int | None:
+    if field not in payload:
+        if is_create:
+            errors[field] = f"{field} is required"
+        return None
+    val = payload[field]
+    if isinstance(val, bool) or not isinstance(val, int):
+        errors[field] = f"{field} must be an integer >= {min_val}"
+        return None
+    if val < min_val:
+        errors[field] = f"{field} must be >= {min_val}"
+        return None
+    return val
+
+
+def validate_aptitude_payload(payload: dict, is_create: bool) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize aptitude test payloads for create (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "test_date" in payload:
+        parsed_date = _parse_iso_date(payload["test_date"], "test_date", errors)
+        if parsed_date is not None:
+            cleaned["test_date"] = parsed_date
+    elif is_create:
+        errors["test_date"] = "test_date is required"
+
+    if "category" in payload:
+        val = _validate_enum(
+            payload["category"], APTITUDE_CATEGORIES, "category", errors
+        )
+        if val is not None:
+            cleaned["category"] = val
+    elif is_create:
+        errors["category"] = "category is required"
+
+    total_q = _validate_int_field(payload, "total_questions", 1, is_create, errors)
+    if total_q is not None:
+        cleaned["total_questions"] = total_q
+
+    correct_q = _validate_int_field(payload, "correct_answers", 0, is_create, errors)
+    if correct_q is not None:
+        cleaned["correct_answers"] = correct_q
+
+    incorrect_q = _validate_int_field(
+        payload, "incorrect_answers", 0, is_create, errors
+    )
+    if incorrect_q is not None:
+        cleaned["incorrect_answers"] = incorrect_q
+
+    unattempted_q = _validate_int_field(
+        payload, "unattempted_questions", 0, False, errors
+    )
+
+    if (
+        total_q is not None
+        and correct_q is not None
+        and incorrect_q is not None
+    ):
+        if correct_q + incorrect_q > total_q:
+            errors["correct_answers"] = (
+                "correct_answers + incorrect_answers cannot exceed total_questions"
+            )
+        elif unattempted_q is not None and (
+            correct_q + incorrect_q + unattempted_q != total_q
+        ):
+            errors["unattempted_questions"] = (
+                "correct_answers + incorrect_answers + unattempted_questions must equal total_questions"
+            )
+
+    if "score" in payload:
+        raw_score = payload["score"]
+        if (
+            isinstance(raw_score, bool)
+            or not isinstance(raw_score, (int, float))
+            or not math.isfinite(raw_score)
+        ):
+            errors["score"] = "score must be a number >= 0.00"
+        elif raw_score < 0.0 or raw_score > 9999.99:
+            errors["score"] = "score must be between 0.00 and 9999.99"
+        else:
+            cleaned["score"] = round(float(raw_score), 2)
+    elif is_create:
+        errors["score"] = "score is required"
+
+    time_taken = _validate_int_field(payload, "time_taken", 1, is_create, errors)
+    if time_taken is not None:
+        cleaned["time_taken"] = time_taken
+
+    if unattempted_q is not None:
+        cleaned["_unattempted_questions"] = unattempted_q
+
+    return cleaned, errors
+
+
+def validate_aptitude_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate pagination, filtering, and sorting query params for GET /api/aptitude."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    _parse_pagination_and_sort(
+        args, ("test_date", "score", "created_at"), "test_date", params, errors
+    )
+
+    category = args.get("category")
+    if category is not None and category.strip():
+        valid_cat = _validate_enum(category, APTITUDE_CATEGORIES, "category", errors)
+        if valid_cat is not None:
+            params["category"] = valid_cat
+
+    for date_field in ("start_date", "end_date"):
+        raw_d = args.get(date_field)
+        if raw_d is not None and raw_d.strip():
+            parsed = _parse_iso_date(raw_d, date_field, errors)
+            if parsed is not None:
+                params[date_field] = parsed
+
+    if "start_date" in params and "end_date" in params:
+        if params["start_date"] > params["end_date"]:
+            errors["start_date"] = "start_date must be on or before end_date"
+
+    search = args.get("search")
+    if search is not None and search.strip():
+        params["search"] = search.strip()
+
+    return params, errors
+
+
+def validate_goal_payload(payload: dict, is_create: bool) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize goal payloads for create (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "title" in payload:
+        title = _normalize_optional_str(payload["title"])
+        if title is None or not isinstance(title, str) or len(title) < 2 or len(title) > 200:
+            errors["title"] = "title must be between 2 and 200 characters"
+        else:
+            cleaned["title"] = title
+    elif is_create:
+        errors["title"] = "title is required"
+
+    if "description" in payload:
+        desc = _normalize_optional_str(payload["description"])
+        if desc is None:
+            cleaned["description"] = None
+        elif not isinstance(desc, str) or len(desc) > 2000:
+            errors["description"] = "description must be a string up to 2000 characters"
+        else:
+            cleaned["description"] = desc
+
+    if "goal_type" in payload:
+        val = _validate_enum(payload["goal_type"], GOAL_TYPES, "goal_type", errors)
+        if val is not None:
+            cleaned["goal_type"] = val
+    elif is_create:
+        errors["goal_type"] = "goal_type is required"
+
+    target_val = _validate_int_field(payload, "target_value", 1, is_create, errors)
+    if target_val is not None:
+        cleaned["target_value"] = target_val
+
+    if "current_progress" in payload:
+        curr_val = _validate_int_field(payload, "current_progress", 0, False, errors)
+        if curr_val is not None:
+            cleaned["current_progress"] = curr_val
+    elif is_create:
+        cleaned["current_progress"] = 0
+
+    if "start_date" in payload:
+        parsed_start = _parse_iso_date(payload["start_date"], "start_date", errors)
+        if parsed_start is not None:
+            cleaned["start_date"] = parsed_start
+    elif is_create:
+        errors["start_date"] = "start_date is required"
+
+    if "deadline" in payload:
+        parsed_deadline = _parse_iso_date(payload["deadline"], "deadline", errors)
+        if parsed_deadline is not None:
+            cleaned["deadline"] = parsed_deadline
+    elif is_create:
+        errors["deadline"] = "deadline is required"
+
+    if "start_date" in cleaned and "deadline" in cleaned:
+        if cleaned["deadline"] < cleaned["start_date"]:
+            errors["deadline"] = "deadline must be on or after start_date"
+
+    if "status" in payload:
+        val = _validate_enum(payload["status"], GOAL_STATUSES, "status", errors)
+        if val is not None:
+            cleaned["status"] = val
+
+    return cleaned, errors
+
+
+def validate_goal_progress_payload(payload: dict) -> tuple[dict, dict[str, str]]:
+    """Validate incremental progress update payload for POST /api/goals/{id}/progress."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "progress_increment" not in payload:
+        errors["progress_increment"] = "progress_increment is required"
+    else:
+        inc = payload["progress_increment"]
+        if isinstance(inc, bool) or not isinstance(inc, int) or inc == 0:
+            errors["progress_increment"] = "progress_increment must be a non-zero integer"
+        else:
+            cleaned["progress_increment"] = inc
+
+    if "notes" in payload:
+        notes = _normalize_optional_str(payload["notes"])
+        if notes is None:
+            cleaned["notes"] = None
+        elif not isinstance(notes, str) or len(notes) > 500:
+            errors["notes"] = "notes must be a string up to 500 characters"
+        else:
+            cleaned["notes"] = notes
+
+    return cleaned, errors
+
+
+def validate_goal_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate pagination, filtering, and sorting query params for GET /api/goals."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    _parse_pagination_and_sort(
+        args, ("deadline", "created_at"), "deadline", params, errors
+    )
+
+    goal_type = args.get("goal_type")
+    if goal_type is not None and goal_type.strip():
+        valid_type = _validate_enum(goal_type, GOAL_TYPES, "goal_type", errors)
+        if valid_type is not None:
+            params["goal_type"] = valid_type
+
+    status = args.get("status")
+    if status is not None and status.strip():
+        valid_status = _validate_enum(status, GOAL_STATUSES, "status", errors)
+        if valid_status is not None:
+            params["status"] = valid_status
+
+    deadline = args.get("deadline")
+    if deadline is not None and deadline.strip():
+        parsed_dl = _parse_iso_date(deadline, "deadline", errors)
+        if parsed_dl is not None:
+            params["deadline"] = parsed_dl
+
+    for date_field in ("start_date", "end_date"):
+        raw_d = args.get(date_field)
+        if raw_d is not None and raw_d.strip():
+            parsed = _parse_iso_date(raw_d, date_field, errors)
+            if parsed is not None:
+                params[date_field] = parsed
+
+    if "start_date" in params and "end_date" in params:
+        if params["start_date"] > params["end_date"]:
+            errors["start_date"] = "start_date must be on or before end_date"
 
     search = args.get("search")
     if search is not None and search.strip():

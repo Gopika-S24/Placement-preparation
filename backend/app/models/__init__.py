@@ -1,3 +1,4 @@
+from app.models.aptitude_test import APTITUDE_CATEGORIES, AptitudeTest
 from app.models.dsa_problem import (
     DSA_DIFFICULTIES,
     DSA_PLATFORMS,
@@ -5,6 +6,8 @@ from app.models.dsa_problem import (
     DSA_TOPICS,
     DSAProblem,
 )
+from app.models.goal import GOAL_STATUSES, GOAL_TYPES, Goal, GoalProgressHistory
+from app.models.mock_interview import INTERVIEW_TYPES, MockInterview
 from app.models.project import PROJECT_STATUSES, Project, project_skills
 from app.models.revoked_token import RevokedToken
 from app.models.student import Student
@@ -19,11 +22,19 @@ __all__ = [
     "Student",
     "StudentProfile",
     "RevokedToken",
+    "AptitudeTest",
+    "APTITUDE_CATEGORIES",
     "DSAProblem",
     "DSA_PLATFORMS",
     "DSA_DIFFICULTIES",
     "DSA_TOPICS",
     "DSA_STATUSES",
+    "Goal",
+    "GoalProgressHistory",
+    "GOAL_TYPES",
+    "GOAL_STATUSES",
+    "MockInterview",
+    "INTERVIEW_TYPES",
     "Project",
     "PROJECT_STATUSES",
     "project_skills",

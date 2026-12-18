@@ -143,6 +143,9 @@ All columns use `snake_case`. Timestamps use UTC `DATETIME` (serialized as ISO 8
 | `created_at` | `DATETIME` | No | `CURRENT_TIMESTAMP` | ISO 8601 UTC timestamp | Record creation timestamp. |
 | `updated_at` | `DATETIME` | No | `CURRENT_TIMESTAMP` | ISO 8601 UTC timestamp | Last modification timestamp. |
 
+*Derived API field (not stored):*
+- `overall_score = round((technical_score + problem_solving_score + communication_score + hr_score) / 4, 2)`
+
 ---
 
 ## 9. `aptitude_tests`
@@ -162,8 +165,9 @@ All columns use `snake_case`. Timestamps use UTC `DATETIME` (serialized as ISO 8
 | `updated_at` | `DATETIME` | No | `CURRENT_TIMESTAMP` | ISO 8601 UTC timestamp | Last modification timestamp. |
 
 *Derived API fields (not stored):*
-- `unattempted_questions = total_questions - (correct_answers + incorrect_answers)`
-- `accuracy_percentage = round((correct_answers / total_questions) * 100, 2)`
+- `attempted_questions = correct_answers + incorrect_answers`
+- `unattempted_questions = total_questions - attempted_questions`
+- `accuracy_percentage = round((correct_answers / attempted_questions) * 100, 2)` (or `0.0` when `attempted_questions == 0`)
 
 ---
 
@@ -184,8 +188,9 @@ All columns use `snake_case`. Timestamps use UTC `DATETIME` (serialized as ISO 8
 | `created_at` | `DATETIME` | No | `CURRENT_TIMESTAMP` | ISO 8601 UTC timestamp | Record creation timestamp. |
 | `updated_at` | `DATETIME` | No | `CURRENT_TIMESTAMP` | ISO 8601 UTC timestamp | Last modification timestamp. |
 
-*Derived API field (not stored):*
-- `completion_percentage = min(round((current_progress / target_value) * 100, 2), 100.0)`
+*Derived API fields (not stored):*
+- `completion_percentage = min(round((current_progress / target_value) * 100, 2), 100.0)` (or `0.0` if `target_value <= 0`)
+- `is_overdue = (status != 'Completed') and (status == 'Missed' or deadline < today)`
 
 ---
 

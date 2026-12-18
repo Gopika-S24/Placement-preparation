@@ -8,7 +8,7 @@ Modular REST API backend built with **Python**, **Flask**, **SQLAlchemy**, **Fla
 
 This backend serves a separately developed React.js frontend over JSON REST APIs. It is organized using the Flask Application Factory pattern with clear separation of configuration, extensions, models, routes, services, and utilities.
 
-Current phase: **Phase 4 — Health, Authentication, Profile, DSA Tracker, Projects & Technical Skills**.
+Current phase: **Phase 7 — Health, Authentication, Profile, DSA Tracker, Projects & Technical Skills, Mock Interview Tracker, Aptitude Tracker, and Goals & Progress Tracking**.
 
 ---
 
@@ -42,6 +42,9 @@ backend/
 │   │   ├── student_profile.py
 │   │   ├── revoked_token.py
 │   │   ├── dsa_problem.py
+│   │   ├── mock_interview.py
+│   │   ├── aptitude_test.py
+│   │   ├── goal.py
 │   │   ├── project.py
 │   │   └── technical_skill.py # SQLAlchemy ORM models
 │   ├── routes/
@@ -50,6 +53,9 @@ backend/
 │   │   ├── auth.py            # /api/auth/* endpoints
 │   │   ├── profile.py         # /api/profile/* endpoints
 │   │   ├── dsa.py             # /api/dsa/* endpoints
+│   │   ├── interviews.py      # /api/interviews/* endpoints
+│   │   ├── aptitude.py        # /api/aptitude/* endpoints
+│   │   ├── goals.py           # /api/goals/* endpoints
 │   │   ├── projects.py        # /api/projects/* endpoints
 │   │   └── skills.py          # /api/skills/* endpoints
 │   ├── services/
@@ -57,6 +63,9 @@ backend/
 │   │   ├── auth_service.py
 │   │   ├── profile_service.py
 │   │   ├── dsa_service.py
+│   │   ├── interview_service.py
+│   │   ├── aptitude_service.py
+│   │   ├── goal_service.py
 │   │   ├── project_service.py
 │   │   └── skill_service.py   # Business logic layer
 │   ├── utils/
@@ -71,6 +80,9 @@ backend/
 │   ├── test_health.py
 │   ├── test_auth_and_profile.py
 │   ├── test_dsa.py
+│   ├── test_interviews.py
+│   ├── test_aptitude.py
+│   ├── test_goals.py
 │   └── test_projects_and_skills.py # Pytest suites
 ├── .env                       # Local environment variables (git-ignored)
 ├── .env.example               # Template for required environment variables
