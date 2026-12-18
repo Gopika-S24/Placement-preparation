@@ -1,0 +1,495 @@
+{
+  "info": {
+    "name": "Placement Preparation & Progress Tracking Platform API",
+    "description": "Postman collection for Phase 1 & Phase 2 endpoints (Health, Authentication, and Student Profile).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response confirms backend is running', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.eql(true);",
+                  "    pm.expect(jsonData.message).to.eql('Backend is running');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": ["{{base_url}}"],
+              "path": ["api", "health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"rahul_dev\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Login Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"rahul_dev\",\n  \"password\": \"SecurePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Authenticated Student (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Logout Student",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "logout"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student Profile",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profile",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profile"]
+            }
+          }
+        },
+        {
+          "name": "Setup Profile (First Login)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Rahul Sharma\",\n  \"email\": \"rahul@example.com\",\n  \"phone\": \"+91-9876543210\",\n  \"college_name\": \"ABC Institute of Technology\",\n  \"degree\": \"B.Tech\",\n  \"branch\": \"CSE\",\n  \"graduation_year\": 2027,\n  \"cgpa\": 8.65,\n  \"target_role\": \"Software Development Engineer\",\n  \"preferred_language\": \"Python\",\n  \"leetcode_username\": \"rahul_lc\",\n  \"github_url\": \"https://github.com/rahul\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile/setup",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profile", "setup"]
+            }
+          }
+        },
+        {
+          "name": "Edit Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cgpa\": 8.9,\n  \"target_role\": \"Backend Engineer\",\n  \"leetcode_username\": \"rahul_lc_v2\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profile"]
+            }
+          }
+        },
+        {
+          "name": "Upload Resume",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile/resume",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profile", "resume"]
+            }
+          }
+        },
+        {
+          "name": "Download Resume",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profile/resume",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profile", "resume"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "DSA Problem Tracker",
+      "item": [
+        {
+          "name": "Add DSA Problem",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Two Sum\",\n  \"platform\": \"LeetCode\",\n  \"difficulty\": \"Easy\",\n  \"topic\": \"Arrays\",\n  \"problem_url\": \"https://leetcode.com/problems/two-sum/\",\n  \"solving_status\": \"Solved\",\n  \"solving_date\": \"2026-12-18\",\n  \"notes\": \"Hash map O(n) solution\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/dsa",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dsa"]
+            }
+          }
+        },
+        {
+          "name": "List DSA Problems (Filter, Search & Paginate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/dsa?page=1&per_page=10&sort_by=solving_date&sort_order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dsa"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "10" },
+                { "key": "sort_by", "value": "solving_date" },
+                { "key": "sort_order", "value": "desc" },
+                { "key": "platform", "value": "LeetCode", "disabled": true },
+                { "key": "difficulty", "value": "Easy", "disabled": true },
+                { "key": "topic", "value": "Arrays", "disabled": true },
+                { "key": "solving_status", "value": "Solved", "disabled": true },
+                { "key": "start_date", "value": "2026-12-01", "disabled": true },
+                { "key": "end_date", "value": "2026-12-31", "disabled": true },
+                { "key": "search", "value": "Two Sum", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single DSA Problem",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/dsa/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dsa", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update DSA Problem",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"solving_status\": \"Revisit\",\n  \"notes\": \"Review optimal space complexity\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/dsa/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dsa", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete DSA Problem",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/dsa/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dsa", "1"]
+            }
+          }
+        },
+        {
+          "name": "Get DSA Analytics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/dsa/analytics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dsa", "analytics"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "Add Project",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Placement Tracker\",\n  \"description\": \"Full-stack placement preparation analytics platform.\",\n  \"technologies_used\": [\"React.js\", \"Flask\", \"MySQL\"],\n  \"github_url\": \"https://github.com/student/placement-tracker\",\n  \"deployment_url\": \"https://placement.example.com\",\n  \"project_status\": \"In Progress\",\n  \"start_date\": \"2026-10-01\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/projects",
+              "host": ["{{base_url}}"],
+              "path": ["api", "projects"]
+            }
+          }
+        },
+        {
+          "name": "List Projects (Filter, Search & Paginate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/projects?page=1&per_page=10&sort_by=start_date&sort_order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "projects"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "10" },
+                { "key": "sort_by", "value": "start_date" },
+                { "key": "sort_order", "value": "desc" },
+                { "key": "project_status", "value": "Completed", "disabled": true },
+                { "key": "search", "value": "Flask", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Project",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/projects/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "projects", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Project",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_status\": \"Completed\",\n  \"completion_date\": \"2026-12-18\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/projects/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "projects", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Project",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/projects/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "projects", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Technical Skills",
+      "item": [
+        {
+          "name": "Add Skill",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skill_name\": \"Python\",\n  \"skill_category\": \"Programming Languages\",\n  \"proficiency_level\": \"Advanced\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/skills",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skills"]
+            }
+          }
+        },
+        {
+          "name": "List Skills (Filter & Search)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/skills",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skills"],
+              "query": [
+                { "key": "skill_category", "value": "Programming Languages", "disabled": true },
+                { "key": "proficiency_level", "value": "Advanced", "disabled": true },
+                { "key": "search", "value": "Python", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Skill",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proficiency_level\": \"Expert\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/skills/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skills", "1"]
+            }
+          }
+        },
+        {
+          "name": "Delete Skill",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/skills/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skills", "1"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

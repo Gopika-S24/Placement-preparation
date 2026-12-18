@@ -1,0 +1,501 @@
+from datetime import date
+import re
+from urllib.parse import urlparse
+
+from flask import request
+from flask_jwt_extended import get_jwt_identity
+
+from app.models.dsa_problem import (
+    DSA_DIFFICULTIES,
+    DSA_PLATFORMS,
+    DSA_STATUSES,
+    DSA_TOPICS,
+)
+from app.models.project import PROJECT_STATUSES
+from app.models.technical_skill import PROFICIENCY_LEVELS, SKILL_CATEGORIES
+
+USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,50}$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PHONE_RE = re.compile(r"^[0-9+\-\s()]{7,20}$")
+
+PROFILE_STRING_SPECS = {
+    "full_name": (2, 120, True),
+    "college_name": (2, 180, True),
+    "degree": (2, 100, True),
+    "branch": (2, 100, True),
+    "target_role": (1, 120, False),
+    "preferred_language": (1, 50, False),
+    "bio": (1, 2000, False),
+    "leetcode_username": (1, 80, False),
+}
+
+PROFILE_URL_FIELDS = ("github_url", "linkedin_url", "portfolio_url")
+
+
+def get_authenticated_student_id() -> int:
+    """Return the authenticated student ID strictly from the verified JWT identity."""
+    return int(get_jwt_identity())
+
+
+def parse_json_body() -> tuple[dict | None, str | None]:
+    """Safely parse a JSON object request body."""
+    if not request.is_json:
+        return None, "Request Content-Type must be application/json"
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None, "Request body must be a valid JSON object"
+    return data, None
+
+
+def validate_username(raw_value) -> tuple[str | None, str | None]:
+    """Validate registration/login username format."""
+    if not isinstance(raw_value, str) or not raw_value.strip():
+        return None, "Username is required"
+    username = raw_value.strip()
+    if not USERNAME_RE.match(username):
+        return (
+            None,
+            "Username must be 3-50 characters and contain only letters, digits, _, ., or -",
+        )
+    return username, None
+
+
+def validate_password(raw_value) -> tuple[str | None, str | None]:
+    """Validate registration password strength."""
+    if not isinstance(raw_value, str) or not raw_value:
+        return None, "Password is required"
+    if len(raw_value) < 8 or len(raw_value) > 128:
+        return None, "Password must be between 8 and 128 characters"
+    if not any(ch.isalpha() for ch in raw_value) or not any(
+        ch.isdigit() for ch in raw_value
+    ):
+        return None, "Password must contain at least one letter and one digit"
+    return raw_value, None
+
+
+def _normalize_optional_str(value) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return value
+    stripped = value.strip()
+    return stripped if stripped else None
+
+
+def _is_valid_http_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def validate_profile_payload(
+    payload: dict, is_setup: bool
+) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize profile fields for setup (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    for field, (min_len, max_len, required) in PROFILE_STRING_SPECS.items():
+        if field not in payload:
+            if is_setup and required:
+                errors[field] = f"{field} is required"
+            continue
+
+        raw = _normalize_optional_str(payload[field])
+        if raw is None:
+            if required:
+                errors[field] = f"{field} cannot be empty"
+            else:
+                cleaned[field] = None
+            continue
+
+        if not isinstance(raw, str):
+            errors[field] = f"{field} must be a string"
+        elif len(raw) < min_len or len(raw) > max_len:
+            errors[field] = f"{field} must be between {min_len} and {max_len} characters"
+        else:
+            cleaned[field] = raw
+
+    if "email" in payload:
+        raw_email = _normalize_optional_str(payload["email"])
+        if raw_email is None:
+            errors["email"] = "email cannot be empty"
+        elif not isinstance(raw_email, str) or len(raw_email) > 150 or not EMAIL_RE.match(raw_email):
+            errors["email"] = "Invalid email address"
+        else:
+            cleaned["email"] = raw_email.lower()
+    elif is_setup:
+        errors["email"] = "email is required"
+
+    if "graduation_year" in payload:
+        year = payload["graduation_year"]
+        if isinstance(year, bool) or not isinstance(year, int):
+            errors["graduation_year"] = "graduation_year must be an integer"
+        elif year < 2000 or year > 2100:
+            errors["graduation_year"] = "graduation_year must be between 2000 and 2100"
+        else:
+            cleaned["graduation_year"] = year
+    elif is_setup:
+        errors["graduation_year"] = "graduation_year is required"
+
+    if "phone" in payload:
+        phone = _normalize_optional_str(payload["phone"])
+        if phone is None:
+            cleaned["phone"] = None
+        elif not isinstance(phone, str) or not PHONE_RE.match(phone):
+            errors["phone"] = "phone must be 7-20 valid phone characters"
+        else:
+            cleaned["phone"] = phone
+
+    if "cgpa" in payload:
+        cgpa = payload["cgpa"]
+        if cgpa is None or cgpa == "":
+            cleaned["cgpa"] = None
+        elif isinstance(cgpa, bool) or not isinstance(cgpa, (int, float)):
+            errors["cgpa"] = "cgpa must be a number between 0.00 and 10.00"
+        elif cgpa < 0.0 or cgpa > 10.0:
+            errors["cgpa"] = "cgpa must be between 0.00 and 10.00"
+        else:
+            cleaned["cgpa"] = round(float(cgpa), 2)
+
+    for url_field in PROFILE_URL_FIELDS:
+        if url_field not in payload:
+            continue
+        url_val = _normalize_optional_str(payload[url_field])
+        if url_val is None:
+            cleaned[url_field] = None
+        elif not isinstance(url_val, str) or len(url_val) > 255 or not _is_valid_http_url(url_val):
+            errors[url_field] = f"{url_field} must be a valid http or https URL (max 255 chars)"
+        else:
+            cleaned[url_field] = url_val
+
+    return cleaned, errors
+
+
+def _validate_enum(value, allowed: tuple[str, ...], field: str, errors: dict[str, str]):
+    if not isinstance(value, str) or value.strip() not in allowed:
+        errors[field] = f"Invalid {field}. Allowed values: {', '.join(allowed)}"
+        return None
+    return value.strip()
+
+
+def _parse_iso_date(raw_val, field: str, errors: dict[str, str]) -> date | None:
+    if not isinstance(raw_val, str) or not raw_val.strip():
+        errors[field] = f"{field} must be a valid YYYY-MM-DD date string"
+        return None
+    try:
+        return date.fromisoformat(raw_val.strip())
+    except ValueError:
+        errors[field] = f"{field} must be a valid YYYY-MM-DD date"
+        return None
+
+
+def validate_dsa_payload(payload: dict, is_create: bool) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize DSA problem payloads for create (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "title" in payload:
+        title = _normalize_optional_str(payload["title"])
+        if title is None or not isinstance(title, str) or len(title) < 2 or len(title) > 200:
+            errors["title"] = "title must be between 2 and 200 characters"
+        else:
+            cleaned["title"] = title
+    elif is_create:
+        errors["title"] = "title is required"
+
+    enum_specs = (
+        ("platform", DSA_PLATFORMS, True),
+        ("difficulty", DSA_DIFFICULTIES, True),
+        ("topic", DSA_TOPICS, True),
+        ("solving_status", DSA_STATUSES, False),
+    )
+    for field, allowed, required in enum_specs:
+        if field in payload:
+            val = _validate_enum(payload[field], allowed, field, errors)
+            if val is not None:
+                cleaned[field] = val
+        elif is_create:
+            if required:
+                errors[field] = f"{field} is required"
+            elif field == "solving_status":
+                cleaned["solving_status"] = "Solved"
+
+    if "problem_url" in payload:
+        url_val = _normalize_optional_str(payload["problem_url"])
+        if url_val is None:
+            cleaned["problem_url"] = None
+        elif not isinstance(url_val, str) or len(url_val) > 500 or not _is_valid_http_url(url_val):
+            errors["problem_url"] = "problem_url must be a valid http or https URL (max 500 chars)"
+        else:
+            cleaned["problem_url"] = url_val
+
+    if "solving_date" in payload:
+        raw_date = _normalize_optional_str(payload["solving_date"])
+        if raw_date is None:
+            cleaned["solving_date"] = None
+        else:
+            parsed = _parse_iso_date(raw_date, "solving_date", errors)
+            if parsed is not None:
+                cleaned["solving_date"] = parsed
+    elif is_create and cleaned.get("solving_status") == "Solved":
+        cleaned["solving_date"] = date.today()
+
+    if "notes" in payload:
+        notes = _normalize_optional_str(payload["notes"])
+        if notes is None:
+            cleaned["notes"] = None
+        elif not isinstance(notes, str) or len(notes) > 5000:
+            errors["notes"] = "notes must be a string up to 5000 characters"
+        else:
+            cleaned["notes"] = notes
+
+    return cleaned, errors
+
+
+def _parse_pagination_and_sort(
+    args,
+    allowed_sort_by: tuple[str, ...],
+    default_sort_by: str,
+    params: dict,
+    errors: dict[str, str],
+) -> None:
+    """Validate common pagination and sorting query parameters."""
+    raw_page = args.get("page", "1")
+    try:
+        page = int(raw_page)
+        if page < 1:
+            raise ValueError
+        params["page"] = page
+    except (TypeError, ValueError):
+        errors["page"] = "page must be an integer >= 1"
+
+    raw_per_page = args.get("per_page", "10")
+    try:
+        per_page = int(raw_per_page)
+        if per_page < 1 or per_page > 100:
+            raise ValueError
+        params["per_page"] = per_page
+    except (TypeError, ValueError):
+        errors["per_page"] = "per_page must be an integer between 1 and 100"
+
+    sort_by = (args.get("sort_by") or default_sort_by).strip()
+    if sort_by not in allowed_sort_by:
+        errors["sort_by"] = f"sort_by must be one of: {', '.join(allowed_sort_by)}"
+    else:
+        params["sort_by"] = sort_by
+
+    sort_order = (args.get("sort_order") or "desc").strip().lower()
+    if sort_order not in {"asc", "desc"}:
+        errors["sort_order"] = "sort_order must be 'asc' or 'desc'"
+    else:
+        params["sort_order"] = sort_order
+
+
+def validate_dsa_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate pagination, filtering, and sorting query parameters for GET /api/dsa."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    _parse_pagination_and_sort(
+        args, ("solving_date", "created_at", "difficulty"), "solving_date", params, errors
+    )
+
+    for field, allowed in (
+        ("platform", DSA_PLATFORMS),
+        ("difficulty", DSA_DIFFICULTIES),
+        ("topic", DSA_TOPICS),
+        ("solving_status", DSA_STATUSES),
+    ):
+        val = args.get(field)
+        if val is not None and val.strip():
+            valid_val = _validate_enum(val, allowed, field, errors)
+            if valid_val is not None:
+                params[field] = valid_val
+
+    for date_field in ("start_date", "end_date"):
+        raw_d = args.get(date_field)
+        if raw_d is not None and raw_d.strip():
+            parsed = _parse_iso_date(raw_d, date_field, errors)
+            if parsed is not None:
+                params[date_field] = parsed
+
+    if "start_date" in params and "end_date" in params:
+        if params["start_date"] > params["end_date"]:
+            errors["start_date"] = "start_date must be on or before end_date"
+
+    search = args.get("search")
+    if search is not None and search.strip():
+        params["search"] = search.strip()
+
+    return params, errors
+
+
+def validate_project_payload(payload: dict, is_create: bool) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize project payloads for create (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "title" in payload:
+        title = _normalize_optional_str(payload["title"])
+        if title is None or not isinstance(title, str) or len(title) < 2 or len(title) > 200:
+            errors["title"] = "title must be between 2 and 200 characters"
+        else:
+            cleaned["title"] = title
+    elif is_create:
+        errors["title"] = "title is required"
+
+    if "description" in payload:
+        desc = _normalize_optional_str(payload["description"])
+        if desc is None or not isinstance(desc, str) or len(desc) < 5 or len(desc) > 5000:
+            errors["description"] = "description must be between 5 and 5000 characters"
+        else:
+            cleaned["description"] = desc
+    elif is_create:
+        errors["description"] = "description is required"
+
+    if "technologies_used" in payload:
+        raw_techs = payload["technologies_used"]
+        if not isinstance(raw_techs, list) or len(raw_techs) == 0:
+            errors["technologies_used"] = "technologies_used must be a non-empty array of strings"
+        else:
+            techs = []
+            seen = set()
+            invalid_item = False
+            for item in raw_techs:
+                if not isinstance(item, str) or not item.strip():
+                    invalid_item = True
+                    break
+                val = item.strip()
+                if val.lower() not in seen:
+                    seen.add(val.lower())
+                    techs.append(val)
+            if invalid_item or not techs:
+                errors["technologies_used"] = "Each item in technologies_used must be a non-empty string"
+            else:
+                cleaned["technologies_used"] = techs
+    elif is_create:
+        errors["technologies_used"] = "technologies_used is required"
+
+    for url_field in ("github_url", "deployment_url"):
+        if url_field not in payload:
+            continue
+        url_val = _normalize_optional_str(payload[url_field])
+        if url_val is None:
+            cleaned[url_field] = None
+        elif not isinstance(url_val, str) or len(url_val) > 500 or not _is_valid_http_url(url_val):
+            errors[url_field] = f"{url_field} must be a valid http or https URL (max 500 chars)"
+        else:
+            cleaned[url_field] = url_val
+
+    if "project_status" in payload:
+        val = _validate_enum(payload["project_status"], PROJECT_STATUSES, "project_status", errors)
+        if val is not None:
+            cleaned["project_status"] = val
+    elif is_create:
+        cleaned["project_status"] = "In Progress"
+
+    if "start_date" in payload:
+        parsed_start = _parse_iso_date(payload["start_date"], "start_date", errors)
+        if parsed_start is not None:
+            cleaned["start_date"] = parsed_start
+    elif is_create:
+        errors["start_date"] = "start_date is required"
+
+    if "completion_date" in payload:
+        raw_comp = _normalize_optional_str(payload["completion_date"])
+        if raw_comp is None:
+            cleaned["completion_date"] = None
+        else:
+            parsed_comp = _parse_iso_date(raw_comp, "completion_date", errors)
+            if parsed_comp is not None:
+                cleaned["completion_date"] = parsed_comp
+
+    if (
+        "start_date" in cleaned
+        and cleaned.get("completion_date") is not None
+        and cleaned["completion_date"] < cleaned["start_date"]
+    ):
+        errors["completion_date"] = "completion_date must be on or after start_date"
+
+    if "skill_ids" in payload:
+        raw_ids = payload["skill_ids"]
+        if raw_ids is None:
+            cleaned["skill_ids"] = []
+        elif not isinstance(raw_ids, list) or any(
+            isinstance(x, bool) or not isinstance(x, int) or x <= 0 for x in raw_ids
+        ):
+            errors["skill_ids"] = "skill_ids must be an array of positive integers"
+        else:
+            cleaned["skill_ids"] = list(dict.fromkeys(raw_ids))
+
+    return cleaned, errors
+
+
+def validate_project_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate pagination, filtering, and sorting query params for GET /api/projects."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    _parse_pagination_and_sort(args, ("start_date", "created_at"), "start_date", params, errors)
+
+    status = args.get("project_status")
+    if status is not None and status.strip():
+        valid_status = _validate_enum(status, PROJECT_STATUSES, "project_status", errors)
+        if valid_status is not None:
+            params["project_status"] = valid_status
+
+    search = args.get("search")
+    if search is not None and search.strip():
+        params["search"] = search.strip()
+
+    return params, errors
+
+
+def validate_skill_payload(payload: dict, is_create: bool) -> tuple[dict, dict[str, str]]:
+    """Validate and normalize technical skill payloads for create (POST) and edit (PUT)."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "skill_name" in payload:
+        name = _normalize_optional_str(payload["skill_name"])
+        if name is None or not isinstance(name, str) or len(name) < 1 or len(name) > 100:
+            errors["skill_name"] = "skill_name must be between 1 and 100 characters"
+        else:
+            cleaned["skill_name"] = name
+    elif is_create:
+        errors["skill_name"] = "skill_name is required"
+
+    for field, allowed in (
+        ("skill_category", SKILL_CATEGORIES),
+        ("proficiency_level", PROFICIENCY_LEVELS),
+    ):
+        if field in payload:
+            val = _validate_enum(payload[field], allowed, field, errors)
+            if val is not None:
+                cleaned[field] = val
+        elif is_create:
+            errors[field] = f"{field} is required"
+
+    return cleaned, errors
+
+
+def validate_skill_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate filtering query parameters for GET /api/skills."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    for field, allowed in (
+        ("skill_category", SKILL_CATEGORIES),
+        ("proficiency_level", PROFICIENCY_LEVELS),
+    ):
+        val = args.get(field)
+        if val is not None and val.strip():
+            valid_val = _validate_enum(val, allowed, field, errors)
+            if valid_val is not None:
+                params[field] = valid_val
+
+    search = args.get("search")
+    if search is not None and search.strip():
+        params["search"] = search.strip()
+
+    return params, errors
