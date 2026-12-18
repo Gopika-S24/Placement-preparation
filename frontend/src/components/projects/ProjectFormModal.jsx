@@ -4,7 +4,7 @@ import {
   PROJECT_STATUSES,
   SUGGESTED_PROJECT_TECH,
 } from '../../data/projectsSeedData'
-import { validateProjectInput } from '../../services/projectsLocalStorageService'
+import { validateProjectFormInput } from '../../services/projectService'
 
 function buildInitialState(project) {
   if (!project) {
@@ -15,7 +15,7 @@ function buildInitialState(project) {
       githubUrl: '',
       deploymentUrl: '',
       status: 'Planned',
-      startDate: '',
+      startDate: new Date().toISOString().slice(0, 10),
       completionDate: '',
     }
   }
@@ -42,7 +42,8 @@ function inputClass(hasError) {
 export function ProjectFormModal({
   mode,
   project,
-  existingProjects,
+  isSubmitting = false,
+  apiError = '',
   onSave,
   onClose,
 }) {
@@ -111,11 +112,7 @@ export function ProjectFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateProjectInput(
-      form,
-      existingProjects,
-      isEdit ? project.id : null,
-    )
+    const validationErrors = validateProjectFormInput(form)
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -138,7 +135,7 @@ export function ProjectFormModal({
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-              {isEdit ? 'Edit Local Project' : 'New Portfolio Project'}
+              {isEdit ? 'Edit Project Record' : 'New Portfolio Project'}
             </p>
             <h2
               id="project-form-modal-title"
@@ -157,13 +154,13 @@ export function ProjectFormModal({
           </button>
         </div>
 
-        {errors.duplicate && (
+        {(errors.duplicate || apiError) && (
           <div
             role="alert"
             className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-            <span>{errors.duplicate}</span>
+            <span>{apiError || errors.duplicate}</span>
           </div>
         )}
 
@@ -376,7 +373,7 @@ export function ProjectFormModal({
                 htmlFor="project-start-date"
                 className="mb-1.5 block text-xs font-medium text-slate-300"
               >
-                Start Date <span className="text-slate-500">(Optional)</span>
+                Start Date <span className="text-rose-400">*</span>
               </label>
               <input
                 id="project-start-date"
@@ -431,10 +428,17 @@ export function ProjectFormModal({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isEdit ? 'Save Changes' : 'Add Project'}</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Add Project'}
+              </span>
             </button>
           </div>
         </form>

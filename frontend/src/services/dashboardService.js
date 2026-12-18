@@ -1,61 +1,34 @@
-import { apiClient, normalizeApiError, unwrapEnvelope } from './api'
+import { apiClient, unwrapEnvelope } from './api'
 
-/**
- * Isolated API contract notes for Dashboard & Readiness.
- * Exact JSON response field names await finalization in API_CONTRACT.md.
- */
-export const DASHBOARD_CONTRACT_NOTES = {
-  endpoints: {
-    dashboard: 'GET /api/dashboard',
-    readiness: 'GET /api/analytics/readiness',
-  },
-  pendingBackendConfirmation: [
-    'Exact snake_case response keys for GET /api/dashboard summary counters, recent activity, and goals',
-    'Exact snake_case response keys and score breakdown schema for GET /api/analytics/readiness',
-  ],
-}
+export async function getDashboardLiveBundle() {
+  const [dashRes, overviewRes, improvementsRes, projectsRes] = await Promise.all(
+    [
+      apiClient.get('/api/dashboard'),
+      apiClient.get('/api/analytics/overview'),
+      apiClient.get('/api/analytics/improvements'),
+      apiClient.get('/api/projects', { params: { page: 1, per_page: 3 } }),
+    ],
+  )
 
-/**
- * Isolated mapper for GET /api/dashboard.
- * Only binds explicitly recognized contract data when present; never invents
- * missing values or simulates a successful response when the backend is offline.
- */
-export function mapDashboardResponse(responseData) {
-  const payload = unwrapEnvelope(responseData)
-  return {
-    raw: payload,
-    isContractFinalized: false,
-  }
-}
-
-/**
- * Fetches live dashboard telemetry from GET /api/dashboard using the JWT
- * attached by apiClient. Returns { connected: true, data } on real backend
- * response or throws a real Axios/contract error when unavailable.
- */
-export async function fetchDashboardOverview() {
-  const [dashboardRes, readinessRes] = await Promise.allSettled([
-    apiClient.get('/api/dashboard'),
-    apiClient.get('/api/analytics/readiness'),
-  ])
-
-  if (dashboardRes.status === 'rejected') {
-    throw dashboardRes.reason
-  }
-
-  const mappedDashboard = mapDashboardResponse(dashboardRes.value.data)
-  const readinessPayload =
-    readinessRes.status === 'fulfilled'
-      ? unwrapEnvelope(readinessRes.value.data)
-      : null
+  const dashboard = unwrapEnvelope(dashRes.data) || {}
+  const overview = unwrapEnvelope(overviewRes.data) || {}
+  const improvements = unwrapEnvelope(improvementsRes.data) || {}
+  const projectsRaw = unwrapEnvelope(projectsRes.data)
+  const featuredProjects = Array.isArray(projectsRaw?.items)
+    ? projectsRaw.items
+    : Array.isArray(projectsRaw)
+      ? projectsRaw
+      : []
 
   return {
-    connected: true,
-    dashboard: mappedDashboard.raw,
-    readiness: readinessPayload,
+    dashboard,
+    overview,
+    improvements,
+    featuredProjects,
   }
 }
 
-export function normalizeDashboardError(error) {
-  return normalizeApiError(error)
+export async function getDashboardData() {
+  const response = await apiClient.get('/api/dashboard')
+  return unwrapEnvelope(response.data)
 }

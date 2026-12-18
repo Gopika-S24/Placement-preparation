@@ -4,7 +4,7 @@ import {
   SKILL_CATEGORIES,
   SKILL_PROFICIENCY_LEVELS,
 } from '../../data/skillsSeedData'
-import { validateSkillInput } from '../../services/skillsLocalStorageService'
+import { validateSkillFormInput } from '../../services/skillService'
 
 function buildInitialState(skill) {
   if (!skill) {
@@ -32,7 +32,8 @@ function inputClass(hasError) {
 export function SkillFormModal({
   mode,
   skill,
-  existingSkills,
+  isSubmitting = false,
+  apiError = '',
   onSave,
   onClose,
 }) {
@@ -62,11 +63,7 @@ export function SkillFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateSkillInput(
-      form,
-      existingSkills,
-      isEdit ? skill.id : null,
-    )
+    const validationErrors = validateSkillFormInput(form)
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -89,7 +86,7 @@ export function SkillFormModal({
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-              {isEdit ? 'Edit Local Skill' : 'New Technical Skill'}
+              {isEdit ? 'Edit Skill Record' : 'New Technical Skill'}
             </p>
             <h2
               id="skill-form-modal-title"
@@ -115,6 +112,16 @@ export function SkillFormModal({
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
             <span>{errors.duplicate}</span>
+          </div>
+        )}
+
+        {apiError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <span>{apiError}</span>
           </div>
         )}
 
@@ -173,7 +180,7 @@ export function SkillFormModal({
               Self-Assessed Proficiency Level{' '}
               <span className="text-rose-400">*</span>
             </span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {SKILL_PROFICIENCY_LEVELS.map((level) => {
                 const selected = form.proficiency === level
                 return (
@@ -210,10 +217,17 @@ export function SkillFormModal({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isEdit ? 'Save Changes' : 'Add Skill'}</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Add Skill'}
+              </span>
             </button>
           </div>
         </form>

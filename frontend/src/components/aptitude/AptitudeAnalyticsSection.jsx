@@ -37,8 +37,8 @@ function ChartCard({ eyebrow, title, headerRight, children }) {
           <h3 className="mt-1 text-sm font-semibold text-white">{title}</h3>
         </div>
         {headerRight || (
-          <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-slate-400">
-            Local Calc
+          <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
+            Live API
           </span>
         )}
       </div>
@@ -85,7 +85,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
       </div>
 
       {/* Category-wise Performance Comparison Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {categoryStats.map((cat) => (
           <div
             key={cat.category}
@@ -313,7 +313,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
         <div className="lg:col-span-4">
           <ChartCard
             eyebrow="05 · Score Trajectory"
-            title="Marks Trend Across Dates"
+            title="Score Trend Across Recent Tests"
           >
             {marksTrend.length === 0 ? (
               <div className="flex h-56 items-center justify-center rounded-xl border border-white/[0.07] bg-[#070B13] text-xs text-slate-500">
@@ -350,8 +350,8 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
                       formatter={(value, _name, item) => [
-                        `${value} / ${item?.payload?.totalMarks ?? ''}`,
-                        item?.payload?.title || 'Obtained Marks',
+                        `${value}`,
+                        item?.payload?.title || 'Score',
                       ]}
                     />
                     <Area
@@ -417,7 +417,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                         {t.accuracy}%
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        {t.obtainedMarks} / {t.totalMarks}
+                        Score: {t.score}
                       </div>
                     </div>
                   </button>

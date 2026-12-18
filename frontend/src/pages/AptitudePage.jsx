@@ -1,25 +1,29 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   FilterX,
+  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
 import { APTITUDE_CATEGORIES } from '../data/aptitudePreviewData'
+import { normalizeApiError } from '../services/api'
 import {
-  computeAptitudeAnalytics,
   createAptitudeTest,
   deleteAptitudeTest,
-  loadAptitudeTests,
-  resetSampleAptitudeTests,
+  getAptitudeAnalytics,
+  listAptitudeTests,
+  mapAptitudeAnalyticsFromApi,
   updateAptitudeTest,
-} from '../services/aptitudeLocalService'
+} from '../services/aptitudeService'
 import { AptitudeOverviewSection } from '../components/aptitude/AptitudeOverviewSection'
 import { AptitudeAnalyticsSection } from '../components/aptitude/AptitudeAnalyticsSection'
 import { AptitudeTestFormModal } from '../components/aptitude/AptitudeTestFormModal'
@@ -27,6 +31,7 @@ import { AptitudeTestDetailModal } from '../components/aptitude/AptitudeTestDeta
 import { DeleteConfirmModal } from '../components/ui/DeleteConfirmModal'
 
 const PAGE_SIZE_OPTIONS = [6, 10, 15]
+const EMPTY_ANALYTICS = mapAptitudeAnalyticsFromApi({})
 
 function accuracyBadgeClass(accuracy) {
   if (accuracy >= 80) {
@@ -39,7 +44,20 @@ function accuracyBadgeClass(accuracy) {
 }
 
 export function AptitudePage() {
-  const [tests, setTests] = useState(() => loadAptitudeTests())
+  const [tests, setTests] = useState([])
+  const [pagination, setPagination] = useState({
+    page: 1,
+    per_page: 6,
+    total_items: 0,
+    total_pages: 1,
+    has_next: false,
+    has_prev: false,
+  })
+  const [analytics, setAnalytics] = useState(EMPTY_ANALYTICS)
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [modalApiError, setModalApiError] = useState('')
 
   // Search, Filters, Sort & Pagination
   const [searchQuery, setSearchQuery] = useState('')
@@ -56,58 +74,52 @@ export function AptitudePage() {
   const [deletingTest, setDeletingTest] = useState(null)
   const [feedbackBanner, setFeedbackBanner] = useState('')
 
-  const analytics = useMemo(() => computeAptitudeAnalytics(tests), [tests])
+  const fetchAptitudeData = useCallback(async () => {
+    setIsLoading(true)
+    setLoadError('')
+    const [sortField, sortOrder] =
+      sortBy === 'oldest'
+        ? ['test_date', 'asc']
+        : sortBy === 'marks_desc'
+          ? ['score', 'desc']
+          : sortBy === 'created_desc'
+            ? ['created_at', 'desc']
+            : ['test_date', 'desc']
 
-  const filteredAndSorted = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    try {
+      const [listRes, analyticsRes] = await Promise.all([
+        listAptitudeTests({
+          page,
+          per_page: pageSize,
+          search: searchQuery,
+          category: categoryFilter,
+          start_date: dateFrom,
+          end_date: dateTo,
+          sort_by: sortField,
+          sort_order: sortOrder,
+        }),
+        getAptitudeAnalytics(),
+      ])
+      setTests(listRes.items)
+      setPagination(listRes.pagination)
+      setAnalytics(analyticsRes)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(
+        normalized.message || 'Unable to load aptitude tests from server.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }, [page, pageSize, searchQuery, categoryFilter, dateFrom, dateTo, sortBy])
 
-    const filtered = tests.filter((item) => {
-      if (query && !item.title.toLowerCase().includes(query)) return false
-      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) {
-        return false
-      }
-      if (dateFrom && (!item.testDate || item.testDate < dateFrom)) {
-        return false
-      }
-      if (dateTo && (!item.testDate || item.testDate > dateTo)) {
-        return false
-      }
-      return true
-    })
+  useEffect(() => {
+    fetchAptitudeData()
+  }, [fetchAptitudeData])
 
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'oldest') {
-        const cmp = (a.testDate || '').localeCompare(b.testDate || '')
-        return cmp !== 0
-          ? cmp
-          : (a.createdAt || '').localeCompare(b.createdAt || '')
-      }
-      if (sortBy === 'accuracy_desc') {
-        return b.accuracy - a.accuracy || (b.testDate || '').localeCompare(a.testDate || '')
-      }
-      if (sortBy === 'accuracy_asc') {
-        return a.accuracy - b.accuracy || (b.testDate || '').localeCompare(a.testDate || '')
-      }
-      if (sortBy === 'marks_desc') {
-        return (
-          b.obtainedMarks - a.obtainedMarks ||
-          (b.testDate || '').localeCompare(a.testDate || '')
-        )
-      }
-      // newest
-      const cmp = (b.testDate || '').localeCompare(a.testDate || '')
-      return cmp !== 0
-        ? cmp
-        : (b.createdAt || '').localeCompare(a.createdAt || '')
-    })
-  }, [tests, searchQuery, categoryFilter, dateFrom, dateTo, sortBy])
-
-  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize))
+  const totalItems = pagination.total_items ?? tests.length
+  const totalPages = Math.max(1, pagination.total_pages || 1)
   const safePage = Math.min(page, totalPages)
-  const paginatedTests = useMemo(() => {
-    const start = (safePage - 1) * pageSize
-    return filteredAndSorted.slice(start, start + pageSize)
-  }, [filteredAndSorted, safePage, pageSize])
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() || categoryFilter !== 'ALL' || dateFrom || dateTo,
@@ -121,49 +133,81 @@ export function AptitudePage() {
     setPage(1)
   }
 
-  const handleSaveTest = (formValues) => {
-    if (formModalState?.mode === 'edit' && formModalState.test) {
-      const { tests: next } = updateAptitudeTest(
-        tests,
-        formModalState.test.id,
-        formValues,
-      )
-      setTests(next)
-      setFeedbackBanner(`Updated "${formValues.title.trim()}" in local storage.`)
-    } else {
-      const { tests: next } = createAptitudeTest(tests, formValues)
-      setTests(next)
-      setPage(1)
-      setFeedbackBanner(`Added "${formValues.title.trim()}" to local storage.`)
+  const handleSaveTest = async (formValues) => {
+    setIsSaving(true)
+    setModalApiError('')
+    try {
+      if (formModalState?.mode === 'edit' && formModalState.test) {
+        const res = await updateAptitudeTest(formModalState.test.id, formValues)
+        setFeedbackBanner(
+          res.message || `Updated "${formValues.category}" aptitude record.`,
+        )
+      } else {
+        const res = await createAptitudeTest(formValues)
+        setPage(1)
+        setFeedbackBanner(
+          res.message || `Logged "${formValues.category}" aptitude record.`,
+        )
+      }
+      setFormModalState(null)
+      await fetchAptitudeData()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setModalApiError(normalized.message || 'Failed to save aptitude test.')
+    } finally {
+      setIsSaving(false)
     }
-    setFormModalState(null)
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingTest) return
     const targetTitle = deletingTest.title
-    const next = deleteAptitudeTest(tests, deletingTest.id)
-    setTests(next)
-    if (viewingTest?.id === deletingTest.id) {
-      setViewingTest(null)
+    const targetId = deletingTest.id
+    try {
+      const res = await deleteAptitudeTest(targetId)
+      if (viewingTest?.id === targetId) {
+        setViewingTest(null)
+      }
+      setDeletingTest(null)
+      setFeedbackBanner(res.message || `Deleted "${targetTitle}".`)
+      if (tests.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        await fetchAptitudeData()
+      }
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Failed to delete aptitude test.')
+      setDeletingTest(null)
     }
-    setDeletingTest(null)
-    setFeedbackBanner(`Deleted "${targetTitle}" from local storage.`)
-  }
-
-  const handleResetSample = () => {
-    const restored = resetSampleAptitudeTests()
-    setTests(restored)
-    clearFilters()
-    setFeedbackBanner('Restored sample preview aptitude tests in local storage.')
   }
 
   return (
     <WorkspaceLayout
       title="Aptitude"
-      subtitle="Track aptitude tests, question accuracy, marks trends, and category readiness"
+      subtitle="Track aptitude tests, question accuracy, score trends, and category readiness"
     >
       <div className="space-y-8">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchAptitudeData}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
+
         {feedbackBanner && (
           <div
             role="status"
@@ -186,8 +230,12 @@ export function AptitudePage() {
         {/* Overview KPIs */}
         <AptitudeOverviewSection
           overview={analytics.overview}
-          onAddTest={() => setFormModalState({ mode: 'add' })}
-          onResetSample={handleResetSample}
+          isLoading={isLoading}
+          onAddTest={() => {
+            setModalApiError('')
+            setFormModalState({ mode: 'add' })
+          }}
+          onRefresh={fetchAptitudeData}
         />
 
         {/* Test Records Management */}
@@ -210,7 +258,7 @@ export function AptitudePage() {
 
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-slate-400 tabular-nums">
-                Showing {filteredAndSorted.length} of {tests.length}
+                Showing {tests.length} of {totalItems}
               </span>
               {hasActiveFilters && (
                 <button
@@ -229,7 +277,7 @@ export function AptitudePage() {
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <div className="relative sm:col-span-2 lg:col-span-4">
               <label htmlFor="aptitude-search" className="sr-only">
-                Search tests by title
+                Search by category keyword
               </label>
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
@@ -240,7 +288,7 @@ export function AptitudePage() {
                   setSearchQuery(e.target.value)
                   setPage(1)
                 }}
-                placeholder="Search tests by title..."
+                placeholder="Filter category keyword..."
                 className="w-full rounded-md border border-white/[0.12] bg-[#070A10] py-2 pr-3 pl-9 text-xs text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
               />
             </div>
@@ -322,44 +370,43 @@ export function AptitudePage() {
                 }}
                 className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-3 py-1.5 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
               >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="accuracy_desc">Highest Accuracy</option>
-                <option value="accuracy_asc">Lowest Accuracy</option>
-                <option value="marks_desc">Highest Marks</option>
+                <option value="newest">Test Date (Newest)</option>
+                <option value="oldest">Test Date (Oldest)</option>
+                <option value="marks_desc">Highest Score</option>
+                <option value="created_desc">Recently Logged</option>
               </select>
             </div>
           </div>
 
-          {/* Empty States vs Table / Cards */}
-          {tests.length === 0 ? (
+          {isLoading && tests.length === 0 ? (
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
+              <span>Loading aptitude tests from MySQL...</span>
+            </div>
+          ) : !hasActiveFilters && totalItems === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
-                No aptitude tests recorded yet
+                No aptitude tests logged yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Add your first aptitude test or restore the sample preview tests
-                to explore analytics.
+                Log your first aptitude practice test to compute accuracy and
+                track progress in MySQL.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setFormModalState({ mode: 'add' })}
+                  onClick={() => {
+                    setModalApiError('')
+                    setFormModalState({ mode: 'add' })
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Aptitude Test</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleResetSample}
-                  className="rounded-md border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
-                >
-                  Restore Sample Data
-                </button>
               </div>
             </div>
-          ) : paginatedTests.length === 0 ? (
+          ) : tests.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
                 No aptitude tests match your active filters
@@ -384,45 +431,29 @@ export function AptitudePage() {
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-white/[0.07] bg-[#080C15] font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                      <th className="px-4 py-3">Test Title</th>
                       <th className="px-4 py-3">Category</th>
                       <th className="px-4 py-3">Questions (C/I/U)</th>
                       <th className="px-4 py-3">Test Accuracy</th>
-                      <th className="px-4 py-3">Marks</th>
+                      <th className="px-4 py-3">Score</th>
                       <th className="px-4 py-3">Time</th>
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06]">
-                    {paginatedTests.map((test) => (
+                    {tests.map((test) => (
                       <tr
                         key={test.id}
                         className="bg-[#0B101C] transition-colors hover:bg-[#0E1525]"
                       >
-                        <td className="max-w-[260px] px-4 py-3.5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setViewingTest(test)}
-                              className="truncate font-medium text-white hover:text-[#60A5FA] cursor-pointer text-left"
-                            >
-                              {test.title}
-                            </button>
-                            {test.isSample && (
-                              <span className="shrink-0 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                                Sample
-                              </span>
-                            )}
-                          </div>
-                          {test.notes && (
-                            <p className="mt-1 truncate text-[11px] text-slate-500">
-                              {test.notes}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-slate-300">
-                          {test.category}
+                        <td className="px-4 py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewingTest(test)}
+                            className="font-medium text-white hover:text-[#60A5FA] cursor-pointer text-left"
+                          >
+                            {test.category}
+                          </button>
                         </td>
                         <td className="px-4 py-3.5 font-mono text-[11px] tabular-nums">
                           <span className="text-[#14B8A6]">
@@ -450,7 +481,7 @@ export function AptitudePage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 font-mono text-[11px] text-white tabular-nums">
-                          {test.obtainedMarks} / {test.totalMarks}
+                          {test.score}
                         </td>
                         <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400 tabular-nums">
                           {test.timeTaken}m
@@ -470,9 +501,10 @@ export function AptitudePage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                setModalApiError('')
                                 setFormModalState({ mode: 'edit', test })
-                              }
+                              }}
                               aria-label={`Edit ${test.title}`}
                               className="rounded-md border border-white/[0.08] bg-[#080C15] p-1.5 text-slate-300 hover:border-[#3B82F6]/50 hover:text-white cursor-pointer"
                             >
@@ -496,7 +528,7 @@ export function AptitudePage() {
 
               {/* Mobile / Tablet Cards */}
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:hidden">
-                {paginatedTests.map((test) => (
+                {tests.map((test) => (
                   <article
                     key={test.id}
                     className="rounded-xl border border-white/[0.08] bg-[#080C15] p-4"
@@ -507,7 +539,7 @@ export function AptitudePage() {
                         onClick={() => setViewingTest(test)}
                         className="text-left text-sm font-semibold text-white hover:text-[#60A5FA] cursor-pointer"
                       >
-                        {test.title}
+                        {test.category}
                       </button>
                       <span
                         className={`shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] tabular-nums ${accuracyBadgeClass(
@@ -519,16 +551,8 @@ export function AptitudePage() {
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-                      <span className="rounded border border-white/[0.08] bg-[#0B101C] px-2 py-0.5 text-[#60A5FA]">
-                        {test.category}
-                      </span>
-                      {test.isSample && (
-                        <span className="rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-amber-300">
-                          Sample
-                        </span>
-                      )}
                       <span className="rounded border border-white/[0.08] bg-[#0B101C] px-2 py-0.5 text-slate-300 tabular-nums">
-                        {test.obtainedMarks}/{test.totalMarks} pts
+                        Score: {test.score}
                       </span>
                     </div>
 
@@ -553,9 +577,10 @@ export function AptitudePage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setModalApiError('')
                             setFormModalState({ mode: 'edit', test })
-                          }
+                          }}
                           aria-label={`Edit ${test.title}`}
                           className="rounded-md border border-white/[0.1] bg-[#0B101C] p-1.5 text-slate-300 hover:text-white cursor-pointer"
                         >
@@ -643,8 +668,13 @@ export function AptitudePage() {
           key={formModalState.test?.id || formModalState.mode}
           mode={formModalState.mode}
           test={formModalState.test}
+          isSubmitting={isSaving}
+          apiError={modalApiError}
           onSave={handleSaveTest}
-          onClose={() => setFormModalState(null)}
+          onClose={() => {
+            setModalApiError('')
+            setFormModalState(null)
+          }}
         />
       )}
 
@@ -654,6 +684,7 @@ export function AptitudePage() {
           onClose={() => setViewingTest(null)}
           onEdit={(t) => {
             setViewingTest(null)
+            setModalApiError('')
             setFormModalState({ mode: 'edit', test: t })
           }}
           onDelete={(t) => setDeletingTest(t)}

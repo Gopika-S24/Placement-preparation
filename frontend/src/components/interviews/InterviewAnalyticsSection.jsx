@@ -4,15 +4,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
-import { Calendar } from 'lucide-react'
+import { AlertCircle, Calendar } from 'lucide-react'
 import { ANALYTICS_TOOLTIP_STYLE } from '../analytics/chartTheme'
 
 function ChartCard({ eyebrow, title, children }) {
@@ -25,8 +22,8 @@ function ChartCard({ eyebrow, title, children }) {
           </p>
           <h3 className="mt-1 text-sm font-semibold text-white">{title}</h3>
         </div>
-        <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-slate-400">
-          Local Calc
+        <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
+          Live API
         </span>
       </div>
       {children}
@@ -37,15 +34,15 @@ function ChartCard({ eyebrow, title, children }) {
 export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
   const {
     overview,
-    statusDistribution,
-    typeDistribution,
-    categoryDistribution,
+    dimensionBreakdown,
     scoreTrend,
+    typeDistribution,
+    companyDistribution,
     recentInterviews,
+    areasRequiringImprovement,
   } = analytics
 
   const hasInterviews = overview.total > 0
-  const nonZeroStatuses = statusDistribution.filter((s) => s.count > 0)
 
   return (
     <section aria-labelledby="interview-analytics-heading" className="space-y-6">
@@ -58,68 +55,60 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
             id="interview-analytics-heading"
             className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl"
           >
-            Interview Distribution, Score Trend &amp; History
+            Dimension Breakdown, Score Trend &amp; History
           </h2>
         </div>
         <p className="font-mono text-[11px] text-slate-400">
-          Score metrics include completed rounds with valid scores (0–100) only
+          Calculated live from MySQL interview scorecards (0–10 scale)
         </p>
       </div>
 
-      {/* Row 1: Status Donut & Score Trend */}
+      {/* Row 1: Evaluation Rubric Averages & Overall Score Trend */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <ChartCard
-            eyebrow="01 · Status Split"
-            title="Interview Status Distribution"
+            eyebrow="01 · Rubric Averages"
+            title="Score by Evaluation Dimension"
           >
             {!hasInterviews ? (
               <div className="flex h-56 items-center justify-center rounded-xl border border-white/[0.07] bg-[#070B13] text-xs text-slate-500">
-                Add mock interviews to view status distribution.
+                Add mock interviews to view rubric averages.
               </div>
             ) : (
-              <div className="rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
-                <div className="h-44 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={nonZeroStatuses}
-                        dataKey="count"
-                        nameKey="status"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={44}
-                        outerRadius={68}
-                        paddingAngle={3}
-                        stroke="none"
-                      >
-                        {nonZeroStatuses.map((entry) => (
-                          <Cell key={entry.status} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-2 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-2.5 font-mono text-[10px]">
-                  {statusDistribution.map((entry) => (
-                    <div
-                      key={entry.status}
-                      className="flex items-center justify-between text-slate-300"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: entry.color }}
-                        />
-                        {entry.status}
-                      </span>
-                      <span className="text-white tabular-nums">
-                        {entry.count}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+              <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={dimensionBreakdown}
+                    margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.05)"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="dimension"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: '#CBD5E1', fontSize: 10 }}
+                    />
+                    <YAxis
+                      domain={[0, 10]}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: '#64748B', fontSize: 11 }}
+                    />
+                    <Tooltip
+                      contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                      formatter={(val) => [`${val} / 10`, 'Average']}
+                    />
+                    <Bar
+                      dataKey="score"
+                      fill="#14B8A6"
+                      radius={[4, 4, 0, 0]}
+                      barSize={28}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             )}
           </ChartCard>
@@ -128,11 +117,11 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
         <div className="lg:col-span-7">
           <ChartCard
             eyebrow="02 · Performance Trajectory"
-            title="Completed Interview Score Trend"
+            title="Overall Score Trend Over Time"
           >
             {scoreTrend.length === 0 ? (
               <div className="flex h-56 items-center justify-center rounded-xl border border-white/[0.07] bg-[#070B13] text-xs text-slate-500">
-                Complete a mock interview with a score to plot the score trend.
+                Log mock interviews to plot your overall score trend.
               </div>
             ) : (
               <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
@@ -152,28 +141,24 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                       vertical={false}
                     />
                     <XAxis
-                      dataKey="date"
+                      dataKey="label"
                       axisLine={false}
                       tickLine={false}
                       tick={{ fill: '#64748B', fontSize: 10 }}
                     />
                     <YAxis
-                      domain={[0, 100]}
+                      domain={[0, 10]}
                       axisLine={false}
                       tickLine={false}
                       tick={{ fill: '#64748B', fontSize: 11 }}
                     />
                     <Tooltip
                       contentStyle={ANALYTICS_TOOLTIP_STYLE}
-                      formatter={(value, _name, item) => [
-                        `${value} / 100`,
-                        `${item?.payload?.company || ''} · ${item?.payload?.title || 'Score'}`,
-                      ]}
+                      formatter={(val) => [`${val} / 10`, 'Overall Score']}
                     />
                     <Area
                       type="monotone"
-                      dataKey="score"
-                      name="Score"
+                      dataKey="overallScore"
                       stroke="#14B8A6"
                       strokeWidth={2}
                       fill="url(#intScoreFill)"
@@ -186,13 +171,13 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
         </div>
       </div>
 
-      {/* Row 2: Type Distribution & Category Distribution */}
+      {/* Row 2: Type Distribution & Company Breakdown */}
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard
           eyebrow="03 · Round Format"
           title="Interview Type Distribution"
         >
-          {!hasInterviews ? (
+          {typeDistribution.length === 0 ? (
             <div className="flex h-56 items-center justify-center rounded-xl border border-white/[0.07] bg-[#070B13] text-xs text-slate-500">
               No interview records to group by type.
             </div>
@@ -222,17 +207,10 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                   <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
                   <Bar
                     dataKey="count"
-                    name="Total"
+                    name="Interviews"
                     fill="#3B82F6"
                     radius={[4, 4, 0, 0]}
-                    barSize={22}
-                  />
-                  <Bar
-                    dataKey="completed"
-                    name="Completed"
-                    fill="#14B8A6"
-                    radius={[4, 4, 0, 0]}
-                    barSize={22}
+                    barSize={24}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -241,18 +219,18 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
         </ChartCard>
 
         <ChartCard
-          eyebrow="04 · Focus Areas"
-          title="Interview Category Distribution"
+          eyebrow="04 · Company Breakdown"
+          title="Company-wise Interview Count"
         >
-          {!hasInterviews ? (
+          {companyDistribution.length === 0 ? (
             <div className="flex h-56 items-center justify-center rounded-xl border border-white/[0.07] bg-[#070B13] text-xs text-slate-500">
-              No interview records to group by category.
+              No company records yet.
             </div>
           ) : (
             <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={categoryDistribution}
+                  data={companyDistribution}
                   margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
                 >
                   <CartesianGrid
@@ -260,7 +238,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                     vertical={false}
                   />
                   <XAxis
-                    dataKey="shortLabel"
+                    dataKey="company"
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: '#CBD5E1', fontSize: 10 }}
@@ -274,17 +252,10 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                   <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
                   <Bar
                     dataKey="count"
-                    name="Total"
+                    name="Interviews"
                     fill="#2563EB"
                     radius={[4, 4, 0, 0]}
-                    barSize={20}
-                  />
-                  <Bar
-                    dataKey="completed"
-                    name="Completed"
-                    fill="#14B8A6"
-                    radius={[4, 4, 0, 0]}
-                    barSize={20}
+                    barSize={24}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -292,6 +263,26 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
           )}
         </ChartCard>
       </div>
+
+      {/* Improvement Highlights */}
+      {areasRequiringImprovement?.lowDimensions?.length > 0 && (
+        <div className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+            <AlertCircle className="h-4 w-4 text-amber-400" />
+            <span>Dimensions Below Target (&lt; 7.0 / 10)</span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {areasRequiringImprovement.lowDimensions.map((dim) => (
+              <span
+                key={dim.dimension}
+                className="rounded-md border border-amber-400/30 bg-[#0B101C] px-3 py-1 font-mono text-xs text-amber-200 tabular-nums"
+              >
+                {dim.label}: {dim.average_score} / 10
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Recent Interviews */}
       <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
@@ -301,11 +292,11 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
               Recent Activity
             </p>
             <h3 className="mt-1 text-sm font-semibold text-white">
-              Recent Interviews
+              Recent Mock Interviews
             </h3>
           </div>
           <span className="font-mono text-[10px] text-slate-400">
-            Latest 5 rounds
+            Latest {recentInterviews.length} rounds
           </span>
         </div>
 
@@ -324,10 +315,10 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-white">
-                      {item.title}
+                      {item.companyName}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                      {item.companyName} · {item.type}
+                      {item.type}
                     </p>
                     <p className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 tabular-nums">
                       <Calendar className="h-3 w-3" />
@@ -336,13 +327,9 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                   </div>
                   <div className="shrink-0 text-right font-mono tabular-nums">
                     <div className="text-xs font-semibold text-[#14B8A6]">
-                      {item.score !== null && item.score !== undefined
-                        ? `${item.score}%`
-                        : item.status}
+                      {item.overallScore} / 10
                     </div>
-                    <div className="text-[10px] text-slate-400">
-                      {item.status}
-                    </div>
+                    <div className="text-[10px] text-slate-400">Overall</div>
                   </div>
                 </button>
               </li>

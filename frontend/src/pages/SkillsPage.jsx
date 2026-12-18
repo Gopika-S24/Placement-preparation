@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AlertCircle,
   CheckCircle2,
   FilterX,
+  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react'
@@ -12,14 +15,14 @@ import {
   SKILL_CATEGORIES,
   SKILL_PROFICIENCY_LEVELS,
 } from '../data/skillsSeedData'
+import { normalizeApiError } from '../services/api'
 import {
   computeSkillsAnalytics,
   createSkill,
   deleteSkill,
-  loadSkills,
-  resetSampleSkills,
+  listSkills,
   updateSkill,
-} from '../services/skillsLocalStorageService'
+} from '../services/skillService'
 import { SkillsOverviewSection } from '../components/skills/SkillsOverviewSection'
 import { SkillsVisualizationSection } from '../components/skills/SkillsVisualizationSection'
 import { SkillFormModal } from '../components/skills/SkillFormModal'
@@ -29,9 +32,13 @@ const PROFICIENCY_RANK = {
   Beginner: 1,
   Intermediate: 2,
   Advanced: 3,
+  Expert: 4,
 }
 
 function proficiencyBadgeClass(level) {
+  if (level === 'Expert') {
+    return 'border-emerald-400/35 bg-emerald-400/15 text-emerald-300'
+  }
   if (level === 'Advanced') {
     return 'border-[#14B8A6]/35 bg-[#14B8A6]/15 text-[#14B8A6]'
   }
@@ -44,21 +51,23 @@ function proficiencyBadgeClass(level) {
 function ProficiencySegments({ level }) {
   const activeCount = PROFICIENCY_RANK[level] || 1
   const fillClass =
-    level === 'Advanced'
-      ? 'bg-[#14B8A6]'
-      : level === 'Intermediate'
-        ? 'bg-[#3B82F6]'
-        : 'bg-slate-400'
+    level === 'Expert'
+      ? 'bg-emerald-400'
+      : level === 'Advanced'
+        ? 'bg-[#14B8A6]'
+        : level === 'Intermediate'
+          ? 'bg-[#3B82F6]'
+          : 'bg-slate-400'
 
   return (
     <div
       className="flex items-center gap-1"
-      aria-label={`Proficiency tier ${activeCount} of 3 (${level})`}
+      aria-label={`Proficiency tier ${activeCount} of 4 (${level})`}
     >
-      {[1, 2, 3].map((step) => (
+      {[1, 2, 3, 4].map((step) => (
         <span
           key={step}
-          className={`h-1.5 w-6 rounded-full ${
+          className={`h-1.5 w-5 rounded-full ${
             step <= activeCount ? fillClass : 'bg-white/[0.08]'
           }`}
         />
@@ -68,7 +77,11 @@ function ProficiencySegments({ level }) {
 }
 
 export function SkillsPage() {
-  const [skills, setSkills] = useState(() => loadSkills())
+  const [skills, setSkills] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [modalApiError, setModalApiError] = useState('')
 
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('ALL')
@@ -78,6 +91,24 @@ export function SkillsPage() {
   const [formModalState, setFormModalState] = useState(null)
   const [deletingSkill, setDeletingSkill] = useState(null)
   const [feedbackBanner, setFeedbackBanner] = useState('')
+
+  const fetchSkills = useCallback(async () => {
+    setIsLoading(true)
+    setLoadError('')
+    try {
+      const items = await listSkills()
+      setSkills(items)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Unable to load skills from server.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchSkills()
+  }, [fetchSkills])
 
   const analytics = useMemo(() => computeSkillsAnalytics(skills), [skills])
 
@@ -141,37 +172,41 @@ export function SkillsPage() {
     setProficiencyFilter('ALL')
   }
 
-  const handleSaveSkill = (formValues) => {
-    if (formModalState?.mode === 'edit' && formModalState.skill) {
-      const { skills: next } = updateSkill(
-        skills,
-        formModalState.skill.id,
-        formValues,
-      )
-      setSkills(next)
-      setFeedbackBanner(`Updated "${formValues.name.trim()}" in local storage.`)
-    } else {
-      const { skills: next } = createSkill(skills, formValues)
-      setSkills(next)
-      setFeedbackBanner(`Added "${formValues.name.trim()}" to local storage.`)
+  const handleSaveSkill = async (formValues) => {
+    setIsSaving(true)
+    setModalApiError('')
+    try {
+      if (formModalState?.mode === 'edit' && formModalState.skill) {
+        const res = await updateSkill(formModalState.skill.id, formValues)
+        setFeedbackBanner(res.message || `Updated "${formValues.name.trim()}".`)
+      } else {
+        const res = await createSkill(formValues)
+        setFeedbackBanner(res.message || `Added "${formValues.name.trim()}".`)
+      }
+      setFormModalState(null)
+      await fetchSkills()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setModalApiError(normalized.message || 'Failed to save skill.')
+    } finally {
+      setIsSaving(false)
     }
-    setFormModalState(null)
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingSkill) return
     const targetName = deletingSkill.name
-    const next = deleteSkill(skills, deletingSkill.id)
-    setSkills(next)
-    setDeletingSkill(null)
-    setFeedbackBanner(`Deleted "${targetName}" from local storage.`)
-  }
-
-  const handleResetSample = () => {
-    const restored = resetSampleSkills()
-    setSkills(restored)
-    clearFilters()
-    setFeedbackBanner('Restored sample preview skills in local storage.')
+    const targetId = deletingSkill.id
+    try {
+      const res = await deleteSkill(targetId)
+      setDeletingSkill(null)
+      setFeedbackBanner(res.message || `Deleted "${targetName}".`)
+      await fetchSkills()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Failed to delete skill.')
+      setDeletingSkill(null)
+    }
   }
 
   return (
@@ -180,6 +215,25 @@ export function SkillsPage() {
       subtitle="Organize technical skills by category and self-assessed proficiency"
     >
       <div className="space-y-6">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchSkills}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
         {feedbackBanner && (
           <div
             role="status"
@@ -201,8 +255,12 @@ export function SkillsPage() {
 
         <SkillsOverviewSection
           overview={analytics.overview}
-          onAddSkill={() => setFormModalState({ mode: 'add' })}
-          onResetSample={handleResetSample}
+          isLoading={isLoading}
+          onAddSkill={() => {
+            setModalApiError('')
+            setFormModalState({ mode: 'add' })
+          }}
+          onRefresh={fetchSkills}
         />
 
         <SkillsVisualizationSection
@@ -320,29 +378,31 @@ export function SkillsPage() {
           </div>
 
           {/* Empty States vs Grouped Category Sections */}
-          {skills.length === 0 ? (
+          {isLoading && skills.length === 0 ? (
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
+              <span>Loading technical skills from MySQL...</span>
+            </div>
+          ) : skills.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
                 No technical skills added yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Add your core technologies or restore sample preview skills.
+                Add your core technologies to populate your skills matrix in
+                MySQL.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setFormModalState({ mode: 'add' })}
+                  onClick={() => {
+                    setModalApiError('')
+                    setFormModalState({ mode: 'add' })
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Skill</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetSample}
-                  className="rounded-md border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
-                >
-                  Restore Sample Data
                 </button>
               </div>
             </div>
@@ -453,9 +513,13 @@ export function SkillsPage() {
           key={formModalState.skill?.id || formModalState.mode}
           mode={formModalState.mode}
           skill={formModalState.skill}
-          existingSkills={skills}
+          isSubmitting={isSaving}
+          apiError={modalApiError}
           onSave={handleSaveSkill}
-          onClose={() => setFormModalState(null)}
+          onClose={() => {
+            setModalApiError('')
+            setFormModalState(null)
+          }}
         />
       )}
 

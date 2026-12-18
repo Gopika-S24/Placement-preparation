@@ -4,23 +4,12 @@ import {
   unwrapEnvelope,
 } from './api'
 
-/**
- * Isolated API contract notes for Profile Setup & Resume Upload.
- * Exact snake_case field names, required/optional rules, and multipart field names
- * are marked as pending backend confirmation until API_CONTRACT.md is finalized.
- */
-export const PROFILE_CONTRACT_NOTES = {
-  endpoints: {
-    getProfile: 'GET /api/profile',
-    setupProfile: 'POST /api/profile/setup',
-    uploadResume: 'POST /api/profile/resume',
-  },
-  pendingBackendConfirmation: [
-    'Exact snake_case keys for personal, academic, skills, and coding profile fields on POST /api/profile/setup',
-    'Whether skills are sent as a string array (e.g. ["React", "SQL"]) or comma-separated string',
-    'Exact multipart form field name (currently isolated as "resume"), allowed MIME types, and max file size for POST /api/profile/resume',
-    'Exact response JSON schema returned by GET /api/profile and POST /api/profile/setup',
-  ],
+export const PROFILE_ENDPOINTS = {
+  getProfile: 'GET /api/profile',
+  setupProfile: 'POST /api/profile/setup',
+  updateProfile: 'PUT /api/profile',
+  uploadResume: 'POST /api/profile/resume',
+  downloadResume: 'GET /api/profile/resume',
 }
 
 export const RESUME_ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx']
@@ -29,9 +18,8 @@ export const RESUME_ALLOWED_MIME_TYPES = [
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]
-export const RESUME_MAX_BYTES = 5 * 1024 * 1024 // 5 MB (pending backend confirmation)
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
 
-// Isolated multipart field name for POST /api/profile/resume (pending backend confirmation)
 const RESUME_UPLOAD_FIELD = 'resume'
 
 export function validateResumeFile(file) {
@@ -71,8 +59,7 @@ export function validateResumeFile(file) {
 }
 
 /**
- * Isolated outbound payload mapper for POST /api/profile/setup.
- * All keys below are snake_case candidates awaiting final confirmation in API_CONTRACT.md.
+ * Outbound payload mapper aligned strictly with API_CONTRACT.md (student_profiles).
  * Never includes student_id (derived strictly from JWT on the Flask backend).
  */
 export function mapProfileFormToSetupPayload(form) {
@@ -80,56 +67,56 @@ export function mapProfileFormToSetupPayload(form) {
   const cgpaNum = Number.parseFloat(form.cgpa)
 
   return {
-    // Personal details (pending backend confirmation)
-    full_name: form.fullName.trim(),
-    email: form.email.trim(),
-    phone: form.phone.trim() || null,
-    location: form.location.trim() || null,
-
-    // Academic details (pending backend confirmation)
-    college_name: form.collegeName.trim(),
-    degree: form.degree.trim(),
-    branch: form.branch.trim(),
+    full_name: (form.fullName || '').trim(),
+    email: (form.email || '').trim(),
+    phone: (form.phone || '').trim() || null,
+    college_name: (form.collegeName || '').trim(),
+    degree: (form.degree || '').trim(),
+    branch: (form.branch || '').trim(),
     graduation_year: Number.isNaN(graduationYearNum) ? null : graduationYearNum,
     cgpa: Number.isNaN(cgpaNum) ? null : cgpaNum,
-
-    // Technical skills (pending backend confirmation)
-    target_role: form.targetRole.trim(),
-    technical_skills: form.skills.map((skill) => skill.trim()).filter(Boolean),
-
-    // Programming profiles (pending backend confirmation)
-    leetcode_username: form.leetcodeUsername.trim(),
-    github_url: form.githubUrl.trim(),
+    target_role: (form.targetRole || '').trim() || null,
+    preferred_language: (form.preferredLanguage || '').trim() || null,
+    bio: (form.bio || '').trim() || null,
+    leetcode_username: (form.leetcodeUsername || '').trim() || null,
+    github_url: (form.githubUrl || '').trim() || null,
+    linkedin_url: (form.linkedinUrl || '').trim() || null,
+    portfolio_url: (form.portfolioUrl || '').trim() || null,
   }
 }
 
 /**
- * Isolated inbound response mapper for GET /api/profile.
- * Maps snake_case profile fields (pending backend confirmation) into UI form state.
+ * Inbound response mapper for GET /api/profile.
  */
-export function mapProfileResponseToForm(responseData) {
+export function mapProfileResponseToForm(responseData, skillsList = null) {
   const data = unwrapEnvelope(responseData)
   const profile = data?.profile || data?.student || data || {}
 
-  const rawSkills = profile.technical_skills ?? profile.skills
   let skills = []
-  if (Array.isArray(rawSkills)) {
-    skills = rawSkills
-      .map((item) => (typeof item === 'string' ? item : item?.skill_name || item?.name || ''))
+  if (Array.isArray(skillsList)) {
+    skills = skillsList
+      .map((item) =>
+        typeof item === 'string' ? item : item?.skill_name || item?.name || '',
+      )
       .map((s) => s.trim())
       .filter(Boolean)
-  } else if (typeof rawSkills === 'string') {
-    skills = rawSkills
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
+  } else {
+    const rawSkills = profile.technical_skills ?? profile.skills
+    if (Array.isArray(rawSkills)) {
+      skills = rawSkills
+        .map((item) =>
+          typeof item === 'string' ? item : item?.skill_name || item?.name || '',
+        )
+        .map((s) => s.trim())
+        .filter(Boolean)
+    }
   }
 
   return {
     fullName: profile.full_name || '',
     email: profile.email || '',
     phone: profile.phone || '',
-    location: profile.location || '',
+    location: '',
     collegeName: profile.college_name || '',
     degree: profile.degree || '',
     branch: profile.branch || '',
@@ -137,33 +124,36 @@ export function mapProfileResponseToForm(responseData) {
       profile.graduation_year != null ? String(profile.graduation_year) : '',
     cgpa: profile.cgpa != null ? String(profile.cgpa) : '',
     targetRole: profile.target_role || '',
+    preferredLanguage: profile.preferred_language || '',
+    bio: profile.bio || '',
     skills,
     leetcodeUsername: profile.leetcode_username || '',
     githubUrl: profile.github_url || '',
+    linkedinUrl: profile.linkedin_url || '',
+    portfolioUrl: profile.portfolio_url || '',
     existingResumeName:
-      profile.resume_filename || profile.resume_name || profile.resume_url || '',
+      profile.resume_filename || profile.resume_name || '',
+    existingResumeSize: 0,
+    existingResumeUpdatedAt: profile.updated_at || '',
   }
 }
 
-/**
- * Maps backend snake_case validation field errors to ProfileSetupPage form keys.
- * Isolated here so UI components remain decoupled from unfinalized backend field names.
- */
 const BACKEND_TO_FORM_FIELD_MAP = {
   full_name: 'fullName',
   email: 'email',
   phone: 'phone',
-  location: 'location',
   college_name: 'collegeName',
   degree: 'degree',
   branch: 'branch',
   graduation_year: 'graduationYear',
   cgpa: 'cgpa',
   target_role: 'targetRole',
-  technical_skills: 'skills',
-  skills: 'skills',
+  preferred_language: 'preferredLanguage',
+  bio: 'bio',
   leetcode_username: 'leetcodeUsername',
   github_url: 'githubUrl',
+  linkedin_url: 'linkedinUrl',
+  portfolio_url: 'portfolioUrl',
   resume: 'resume',
   file: 'resume',
 }
@@ -195,19 +185,19 @@ export function normalizeProfileError(error) {
 
 /**
  * GET /api/profile
- * Fetches any existing profile record for the authenticated student.
  */
 export async function getProfile() {
   const response = await apiClient.get('/api/profile')
+  const raw = unwrapEnvelope(response.data)
   return {
+    exists: true,
     formValues: mapProfileResponseToForm(response.data),
-    raw: unwrapEnvelope(response.data),
+    raw,
   }
 }
 
 /**
  * POST /api/profile/setup
- * Submits initial student profile data using the JWT Authorization header.
  */
 export async function submitProfileSetup(formValues) {
   const payload = mapProfileFormToSetupPayload(formValues)
@@ -221,8 +211,83 @@ export async function submitProfileSetup(formValues) {
 }
 
 /**
+ * PUT /api/profile
+ */
+export async function updateProfile(formValues) {
+  const payload = mapProfileFormToSetupPayload(formValues)
+  const response = await apiClient.put('/api/profile', payload)
+  const data = unwrapEnvelope(response.data)
+  return {
+    message: response.data?.message || 'Student profile updated successfully.',
+    data,
+  }
+}
+
+/**
+ * Syncs onboarding/profile skill tags into /api/skills without creating duplicates.
+ */
+export async function syncProfileSkills(targetSkillNames, existingSkillRecords = null) {
+  const desired = Array.from(
+    new Set(
+      (targetSkillNames || [])
+        .map((s) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean),
+    ),
+  )
+
+  let currentRecords = existingSkillRecords
+  if (!Array.isArray(currentRecords)) {
+    try {
+      const res = await apiClient.get('/api/skills')
+      const data = unwrapEnvelope(res.data)
+      currentRecords = Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data)
+          ? data
+          : []
+    } catch {
+      currentRecords = []
+    }
+  }
+
+  const existingByLower = new Map(
+    currentRecords.map((item) => [
+      (item.skill_name || '').trim().toLowerCase(),
+      item,
+    ]),
+  )
+
+  for (const name of desired) {
+    if (!existingByLower.has(name.toLowerCase())) {
+      try {
+        await apiClient.post('/api/skills', {
+          skill_name: name,
+          skill_category: 'Programming Language',
+          proficiency_level: 'Intermediate',
+        })
+      } catch {
+        // Ignore duplicate/409 conflicts safely
+      }
+    }
+  }
+
+  if (Array.isArray(existingSkillRecords)) {
+    const desiredLower = new Set(desired.map((n) => n.toLowerCase()))
+    for (const record of existingSkillRecords) {
+      const key = (record.skill_name || '').trim().toLowerCase()
+      if (record.skill_id && key && !desiredLower.has(key)) {
+        try {
+          await apiClient.delete(`/api/skills/${record.skill_id}`)
+        } catch {
+          // Ignore delete errors (e.g., race condition)
+        }
+      }
+    }
+  }
+}
+
+/**
  * POST /api/profile/resume
- * Uploads the validated resume file via multipart/form-data.
  */
 export async function uploadResume(file) {
   const validation = validateResumeFile(file)
@@ -246,4 +311,29 @@ export async function uploadResume(file) {
     message: response.data?.message || 'Resume uploaded successfully.',
     data,
   }
+}
+
+/**
+ * GET /api/profile/resume
+ */
+export async function downloadResume(fallbackFilename = 'resume.pdf') {
+  const response = await apiClient.get('/api/profile/resume', {
+    responseType: 'blob',
+  })
+
+  const disposition = response.headers?.['content-disposition'] || ''
+  const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i)
+  const fileName = match?.[1] ? decodeURIComponent(match[1]) : fallbackFilename
+
+  const blob = new Blob([response.data], {
+    type: response.headers?.['content-type'] || 'application/octet-stream',
+  })
+  const blobUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = blobUrl
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(blobUrl)
 }

@@ -4,6 +4,13 @@ export const SKILL_CATEGORIES = [
   'Backend Development',
   'Database',
   'Tools and Platforms',
+  'Programming Language',
+  'Frontend',
+  'Backend',
+  'DevOps & Cloud',
+  'Data Science & ML',
+  'CS Fundamentals',
+  'Tools & Platforms',
   'Other',
 ]
 
@@ -11,6 +18,7 @@ export const SKILL_PROFICIENCY_LEVELS = [
   'Beginner',
   'Intermediate',
   'Advanced',
+  'Expert',
 ]
 
 function timestampDaysAgo(daysAgo) {

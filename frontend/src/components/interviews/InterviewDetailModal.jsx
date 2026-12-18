@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Pencil, RefreshCw, Trash2, X } from 'lucide-react'
+import { Pencil, Trash2, X } from 'lucide-react'
 
 function formatTimestamp(iso) {
   if (!iso) return '—'
@@ -14,13 +14,7 @@ function formatTimestamp(iso) {
   }
 }
 
-export function InterviewDetailModal({
-  interview,
-  onClose,
-  onEdit,
-  onUpdateStatus,
-  onDelete,
-}) {
+export function InterviewDetailModal({ interview, onClose, onEdit, onDelete }) {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose()
@@ -49,26 +43,18 @@ export function InterviewDetailModal({
               <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-[#60A5FA]">
                 {interview.type}
               </span>
-              <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                {interview.category}
+              <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
+                Overall: {interview.overallScore} / 10
               </span>
-              <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
-                {interview.status}
-              </span>
-              {interview.isSample && (
-                <span className="rounded border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-                  Sample Preview
-                </span>
-              )}
             </div>
             <h2
               id="int-detail-modal-title"
               className="mt-2.5 text-lg font-semibold text-white"
             >
-              {interview.title}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-400">
               {interview.companyName}
+            </h2>
+            <p className="mt-0.5 font-mono text-xs text-slate-400">
+              Interview Date: {interview.interviewDate}
             </p>
           </div>
           <button
@@ -81,31 +67,37 @@ export function InterviewDetailModal({
           </button>
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+        <dl className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
           <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">
             <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Score
+              Technical
             </dt>
-            <dd className="mt-1 text-base font-semibold text-[#14B8A6] tabular-nums">
-              {interview.score !== null && interview.score !== undefined
-                ? `${interview.score} / 100`
-                : 'Not scored'}
+            <dd className="mt-1 text-base font-semibold text-white tabular-nums">
+              {interview.technicalScore} / 10
             </dd>
           </div>
           <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">
             <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Interview Date
+              Problem Solving
             </dt>
-            <dd className="mt-1 font-mono text-slate-200 tabular-nums">
-              {interview.interviewDate}
+            <dd className="mt-1 text-base font-semibold text-white tabular-nums">
+              {interview.problemSolvingScore} / 10
             </dd>
           </div>
-          <div className="col-span-2 rounded-lg border border-white/[0.07] bg-[#080C15] p-3 sm:col-span-1">
+          <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">
             <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Duration
+              Communication
             </dt>
-            <dd className="mt-1 font-mono text-slate-200 tabular-nums">
-              {interview.durationMinutes} mins
+            <dd className="mt-1 text-base font-semibold text-white tabular-nums">
+              {interview.communicationScore} / 10
+            </dd>
+          </div>
+          <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+              HR / Fit
+            </dt>
+            <dd className="mt-1 text-base font-semibold text-white tabular-nums">
+              {interview.hrScore} / 10
             </dd>
           </div>
         </dl>
@@ -122,20 +114,10 @@ export function InterviewDetailModal({
 
           <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3.5">
             <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Areas for Improvement
+              Improvement Notes
             </p>
             <p className="mt-1.5 leading-relaxed text-slate-200">
-              {interview.areasForImprovement ||
-                'No improvement areas recorded yet.'}
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3.5">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Additional Notes
-            </p>
-            <p className="mt-1.5 leading-relaxed text-slate-300">
-              {interview.notes || 'No additional notes.'}
+              {interview.improvementNotes || 'No improvement notes recorded yet.'}
             </p>
             <p className="mt-2 font-mono text-[10px] text-slate-500">
               Created {formatTimestamp(interview.createdAt)} · Updated{' '}
@@ -154,24 +136,14 @@ export function InterviewDetailModal({
             <span>Delete</span>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onUpdateStatus(interview)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#080C15] px-3 py-2 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Update Status</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onEdit(interview)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Edit Interview</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onEdit(interview)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>Edit Interview</span>
+          </button>
         </div>
       </div>
     </div>

@@ -6,7 +6,7 @@ import {
   DSA_STATUSES,
   DSA_TOPICS,
 } from '../../data/dsaSeedData'
-import { validateDsaProblemInput } from '../../services/dsaLocalStorageService'
+import { validateDsaFormInput } from '../../services/dsaService'
 
 function buildInitialState(problem) {
   if (!problem) {
@@ -16,8 +16,8 @@ function buildInitialState(problem) {
       difficulty: 'Medium',
       topic: 'Arrays',
       url: '',
-      status: 'Not Started',
-      solvingDate: '',
+      status: 'Solved',
+      solvingDate: new Date().toISOString().slice(0, 10),
       notes: '',
     }
   }
@@ -27,7 +27,7 @@ function buildInitialState(problem) {
     difficulty: problem.difficulty || 'Medium',
     topic: problem.topic || 'Arrays',
     url: problem.url || '',
-    status: problem.status || 'Not Started',
+    status: problem.status || 'Solved',
     solvingDate: problem.solvingDate || '',
     notes: problem.notes || '',
   }
@@ -44,7 +44,8 @@ function inputClass(hasError) {
 export function DsaProblemFormModal({
   mode,
   problem,
-  existingProblems,
+  isSubmitting = false,
+  apiError = '',
   onSave,
   onClose,
 }) {
@@ -82,11 +83,7 @@ export function DsaProblemFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateDsaProblemInput(
-      form,
-      existingProblems,
-      isEdit ? problem.id : null,
-    )
+    const validationErrors = validateDsaFormInput(form)
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -109,7 +106,7 @@ export function DsaProblemFormModal({
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-              {isEdit ? 'Edit Local Record' : 'New DSA Problem'}
+              {isEdit ? 'Edit DSA Record' : 'New DSA Problem'}
             </p>
             <h2
               id="dsa-form-modal-title"
@@ -128,13 +125,13 @@ export function DsaProblemFormModal({
           </button>
         </div>
 
-        {errors.duplicate && (
+        {(errors.duplicate || apiError) && (
           <div
             role="alert"
             className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-            <span>{errors.duplicate}</span>
+            <span>{apiError || errors.duplicate}</span>
           </div>
         )}
 
@@ -232,7 +229,7 @@ export function DsaProblemFormModal({
               htmlFor="dsa-url"
               className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              Problem URL <span className="text-rose-400">*</span>
+              Problem URL <span className="text-slate-500">(Optional)</span>
             </label>
             <input
               id="dsa-url"
@@ -328,10 +325,17 @@ export function DsaProblemFormModal({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isEdit ? 'Save Changes' : 'Add Problem'}</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Add Problem'}
+              </span>
             </button>
           </div>
         </form>

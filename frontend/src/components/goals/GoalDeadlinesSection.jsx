@@ -89,7 +89,7 @@ export function GoalDeadlinesSection({
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-400">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[#60A5FA]">{goal.category}</span>
+                    <span className="text-[#60A5FA]">{goal.type}</span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <CalendarClock className="h-3 w-3" />
                       {goal.deadline}
@@ -177,7 +177,7 @@ export function GoalDeadlinesSection({
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-300">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-rose-200">{goal.category}</span>
+                    <span className="text-rose-200">{goal.type}</span>
                     <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums">
                       <CalendarClock className="h-3 w-3" />
                       Due {goal.deadline}

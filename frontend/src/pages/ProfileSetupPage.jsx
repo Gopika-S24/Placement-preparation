@@ -20,6 +20,8 @@ import {
   normalizeProfileError,
   RESUME_ALLOWED_EXTENSIONS,
   submitProfileSetup,
+  syncProfileSkills,
+  updateProfile,
   uploadResume,
   validateResumeFile,
 } from '../services/profileService'
@@ -35,7 +37,7 @@ import {
   validateAllProfileSections,
   validateProfileSection as validateStepFields,
 } from '../utils/profileValidation'
-import { saveLocalProfile } from '../services/profileLocalService'
+import { apiClient, unwrapEnvelope } from '../services/api'
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -69,6 +71,7 @@ export function ProfileSetupPage() {
   const [setupSavedNotice, setSetupSavedNotice] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isPrefilling, setIsPrefilling] = useState(true)
+  const [hasExistingProfile, setHasExistingProfile] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -79,18 +82,35 @@ export function ProfileSetupPage() {
 
     async function loadExistingProfile() {
       try {
-        const result = await getProfile()
-        if (!cancelled && result?.formValues) {
+        const [profileRes, skillsRes] = await Promise.all([
+          getProfile(),
+          apiClient.get('/api/skills').catch(() => null),
+        ])
+        if (!cancelled && profileRes?.formValues) {
+          setHasExistingProfile(true)
+          const rawSkills = skillsRes ? unwrapEnvelope(skillsRes.data) : null
+          const skillItems = Array.isArray(rawSkills?.items)
+            ? rawSkills.items
+            : Array.isArray(rawSkills)
+              ? rawSkills
+              : []
+          const skillNames = skillItems
+            .map((item) => item?.skill_name)
+            .filter(Boolean)
+
           setForm((prev) => ({
             ...prev,
-            ...result.formValues,
-            degree: result.formValues.degree || prev.degree,
-            targetRole: result.formValues.targetRole || prev.targetRole,
+            ...profileRes.formValues,
+            degree: profileRes.formValues.degree || prev.degree,
+            targetRole: profileRes.formValues.targetRole || prev.targetRole,
+            skills:
+              skillNames.length > 0
+                ? skillNames
+                : profileRes.formValues.skills || prev.skills,
           }))
         }
       } catch {
-        // Profile may not exist yet on first login (404) or backend may be offline;
-        // keep clean initial form without blocking onboarding.
+        // Profile may not exist yet on first login (404); keep clean initial form.
       } finally {
         if (!cancelled) setIsPrefilling(false)
       }
@@ -224,14 +244,30 @@ export function ProfileSetupPage() {
     let profileSaved = false
 
     try {
-      const setupResult = await submitProfileSetup(form)
+      let setupResult
+      if (hasExistingProfile || profileCompleted === true) {
+        setupResult = await updateProfile(form)
+      } else {
+        try {
+          setupResult = await submitProfileSetup(form)
+        } catch (setupErr) {
+          if (setupErr?.response?.status === 409) {
+            setupResult = await updateProfile(form)
+          } else {
+            throw setupErr
+          }
+        }
+      }
+      setHasExistingProfile(true)
       profileSaved = true
+
+      if (form.skills.length > 0) {
+        await syncProfileSkills(form.skills)
+      }
 
       if (resumeFile) {
         await uploadResume(resumeFile)
       }
-
-      saveLocalProfile(form, resumeFile)
 
       try {
         await refreshUser()

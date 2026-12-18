@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   FilterX,
+  Loader2,
   Pencil,
   Plus,
   RefreshCw,
@@ -12,237 +14,195 @@ import {
   Trash2,
 } from 'lucide-react'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
+import { INTERVIEW_TYPES } from '../data/interviewPreviewData'
+import { normalizeApiError } from '../services/api'
 import {
-  INTERVIEW_CATEGORIES,
-  INTERVIEW_STATUSES,
-  INTERVIEW_TYPES,
-} from '../data/interviewPreviewData'
-import {
-  computeInterviewAnalytics,
   createInterview,
   deleteInterview,
-  getTodayYmd,
-  loadInterviews,
-  resetSampleInterviews,
+  getInterviewAnalytics,
+  listInterviews,
+  mapInterviewAnalyticsFromApi,
   updateInterview,
-  updateInterviewStatus,
-} from '../services/interviewLocalService'
+} from '../services/interviewService'
 import { InterviewOverviewSection } from '../components/interviews/InterviewOverviewSection'
-import { UpcomingInterviewsSection } from '../components/interviews/UpcomingInterviewsSection'
 import { InterviewAnalyticsSection } from '../components/interviews/InterviewAnalyticsSection'
 import { InterviewFormModal } from '../components/interviews/InterviewFormModal'
-import { InterviewStatusModal } from '../components/interviews/InterviewStatusModal'
 import { InterviewDetailModal } from '../components/interviews/InterviewDetailModal'
 import { DeleteConfirmModal } from '../components/ui/DeleteConfirmModal'
 
 const PAGE_SIZE_OPTIONS = [6, 10, 15]
-
-function statusBadgeClass(status) {
-  if (status === 'Completed') {
-    return 'border-[#14B8A6]/35 bg-[#14B8A6]/15 text-[#14B8A6]'
-  }
-  if (status === 'Scheduled') {
-    return 'border-[#3B82F6]/35 bg-[#2563EB]/15 text-[#60A5FA]'
-  }
-  return 'border-white/[0.12] bg-white/[0.05] text-slate-400'
-}
+const EMPTY_ANALYTICS = mapInterviewAnalyticsFromApi({})
 
 export function MockInterviewsPage() {
-  const [interviews, setInterviews] = useState(() => loadInterviews())
-  const [todayYmd] = useState(() => getTodayYmd())
+  const [interviews, setInterviews] = useState([])
+  const [pagination, setPagination] = useState({
+    page: 1,
+    per_page: 6,
+    total_items: 0,
+    total_pages: 1,
+    has_next: false,
+    has_prev: false,
+  })
+  const [analytics, setAnalytics] = useState(EMPTY_ANALYTICS)
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [modalApiError, setModalApiError] = useState('')
 
-  // Search, Filters, Sort & Pagination
-  const [searchQuery, setSearchQuery] = useState('')
+  // Filters, Sort & Pagination
+  const [companyFilter, setCompanyFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('ALL')
-  const [categoryFilter, setCategoryFilter] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState('ALL')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const [sortBy, setSortBy] = useState('newest')
+  const [sortBy, setSortBy] = useState('date_desc')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(6)
 
   // Modals & Banner
   const [formModalState, setFormModalState] = useState(null)
-  const [statusModalTarget, setStatusModalTarget] = useState(null)
   const [viewingInterview, setViewingInterview] = useState(null)
   const [deletingInterview, setDeletingInterview] = useState(null)
   const [feedbackBanner, setFeedbackBanner] = useState('')
 
-  const analytics = useMemo(
-    () => computeInterviewAnalytics(interviews),
-    [interviews],
-  )
+  const fetchInterviewsData = useCallback(async () => {
+    setIsLoading(true)
+    setLoadError('')
+    const [sortField, sortOrder] =
+      sortBy === 'date_asc'
+        ? ['interview_date', 'asc']
+        : sortBy === 'created_desc'
+          ? ['created_at', 'desc']
+          : sortBy === 'created_asc'
+            ? ['created_at', 'asc']
+            : ['interview_date', 'desc']
 
-  const filteredAndSorted = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-
-    const filtered = interviews.filter((item) => {
-      if (query) {
-        const titleHit = item.title.toLowerCase().includes(query)
-        const companyHit = item.companyName.toLowerCase().includes(query)
-        if (!titleHit && !companyHit) return false
-      }
-      if (typeFilter !== 'ALL' && item.type !== typeFilter) return false
-      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) {
-        return false
-      }
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false
-      if (dateFrom && (!item.interviewDate || item.interviewDate < dateFrom)) {
-        return false
-      }
-      if (dateTo && (!item.interviewDate || item.interviewDate > dateTo)) {
-        return false
-      }
-      return true
-    })
-
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'oldest') {
-        return (
-          (a.interviewDate || '').localeCompare(b.interviewDate || '') ||
-          (a.createdAt || '').localeCompare(b.createdAt || '')
-        )
-      }
-      if (sortBy === 'score_desc') {
-        const aVal = typeof a.score === 'number' ? a.score : -1
-        const bVal = typeof b.score === 'number' ? b.score : -1
-        return (
-          bVal - aVal ||
-          (b.interviewDate || '').localeCompare(a.interviewDate || '')
-        )
-      }
-      if (sortBy === 'score_asc') {
-        const aVal = typeof a.score === 'number' ? a.score : 999
-        const bVal = typeof b.score === 'number' ? b.score : 999
-        return (
-          aVal - bVal ||
-          (b.interviewDate || '').localeCompare(a.interviewDate || '')
-        )
-      }
-      if (sortBy === 'upcoming') {
-        const aUp = a.status === 'Scheduled' && a.interviewDate >= todayYmd ? 0 : 1
-        const bUp = b.status === 'Scheduled' && b.interviewDate >= todayYmd ? 0 : 1
-        if (aUp !== bUp) return aUp - bUp
-        return (a.interviewDate || '').localeCompare(b.interviewDate || '')
-      }
-      if (sortBy === 'recently_completed') {
-        const aComp = a.status === 'Completed' ? 0 : 1
-        const bComp = b.status === 'Completed' ? 0 : 1
-        if (aComp !== bComp) return aComp - bComp
-        return (b.interviewDate || '').localeCompare(a.interviewDate || '')
-      }
-      // newest
-      return (
-        (b.interviewDate || '').localeCompare(a.interviewDate || '') ||
-        (b.createdAt || '').localeCompare(a.createdAt || '')
+    try {
+      const [listRes, analyticsRes] = await Promise.all([
+        listInterviews({
+          page,
+          per_page: pageSize,
+          company_name: companyFilter,
+          interview_type: typeFilter,
+          start_date: dateFrom,
+          end_date: dateTo,
+          sort_by: sortField,
+          sort_order: sortOrder,
+        }),
+        getInterviewAnalytics(),
+      ])
+      setInterviews(listRes.items)
+      setPagination(listRes.pagination)
+      setAnalytics(analyticsRes)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(
+        normalized.message || 'Unable to load mock interviews from server.',
       )
-    })
-  }, [
-    interviews,
-    searchQuery,
-    typeFilter,
-    categoryFilter,
-    statusFilter,
-    dateFrom,
-    dateTo,
-    sortBy,
-    todayYmd,
-  ])
+    } finally {
+      setIsLoading(false)
+    }
+  }, [page, pageSize, companyFilter, typeFilter, dateFrom, dateTo, sortBy])
 
-  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize))
+  useEffect(() => {
+    fetchInterviewsData()
+  }, [fetchInterviewsData])
+
+  const totalItems = pagination.total_items ?? interviews.length
+  const totalPages = Math.max(1, pagination.total_pages || 1)
   const safePage = Math.min(page, totalPages)
-  const paginatedInterviews = useMemo(() => {
-    const start = (safePage - 1) * pageSize
-    return filteredAndSorted.slice(start, start + pageSize)
-  }, [filteredAndSorted, safePage, pageSize])
 
   const hasActiveFilters = Boolean(
-    searchQuery.trim() ||
-      typeFilter !== 'ALL' ||
-      categoryFilter !== 'ALL' ||
-      statusFilter !== 'ALL' ||
-      dateFrom ||
-      dateTo,
+    companyFilter.trim() || typeFilter !== 'ALL' || dateFrom || dateTo,
   )
 
   const clearFilters = () => {
-    setSearchQuery('')
+    setCompanyFilter('')
     setTypeFilter('ALL')
-    setCategoryFilter('ALL')
-    setStatusFilter('ALL')
     setDateFrom('')
     setDateTo('')
     setPage(1)
   }
 
-  const handleSaveInterview = (formValues) => {
-    if (formModalState?.mode === 'edit' && formModalState.interview) {
-      const { interviews: next } = updateInterview(
-        interviews,
-        formModalState.interview.id,
-        formValues,
-      )
-      setInterviews(next)
-      setFeedbackBanner(
-        `Updated "${formValues.title.trim()}" in local storage.`,
-      )
-    } else {
-      const { interviews: next } = createInterview(interviews, formValues)
-      setInterviews(next)
-      setPage(1)
-      setFeedbackBanner(`Added "${formValues.title.trim()}" to local storage.`)
-    }
-    setFormModalState(null)
-  }
-
-  const handleSaveStatus = (id, statusPayload) => {
-    const { record, interviews: next } = updateInterviewStatus(
-      interviews,
-      id,
-      statusPayload,
-    )
-    setInterviews(next)
-    setStatusModalTarget(null)
-    if (viewingInterview?.id === id && record) {
-      setViewingInterview(record)
-    }
-    if (record) {
-      setFeedbackBanner(
-        `Updated status of "${record.title}" to ${record.status}${
-          record.score !== null ? ` (${record.score}%)` : ''
-        }.`,
-      )
+  const handleSaveInterview = async (formValues) => {
+    setIsSaving(true)
+    setModalApiError('')
+    try {
+      if (formModalState?.mode === 'edit' && formModalState.interview) {
+        const res = await updateInterview(
+          formModalState.interview.id,
+          formValues,
+        )
+        setFeedbackBanner(
+          res.message || `Updated "${formValues.companyName.trim()}" interview.`,
+        )
+      } else {
+        const res = await createInterview(formValues)
+        setPage(1)
+        setFeedbackBanner(
+          res.message || `Logged "${formValues.companyName.trim()}" interview.`,
+        )
+      }
+      setFormModalState(null)
+      await fetchInterviewsData()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setModalApiError(normalized.message || 'Failed to save mock interview.')
+    } finally {
+      setIsSaving(false)
     }
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingInterview) return
-    const targetTitle = deletingInterview.title
-    const next = deleteInterview(interviews, deletingInterview.id)
-    setInterviews(next)
-    if (viewingInterview?.id === deletingInterview.id) {
-      setViewingInterview(null)
+    const targetCompany = deletingInterview.companyName
+    const targetId = deletingInterview.id
+    try {
+      const res = await deleteInterview(targetId)
+      if (viewingInterview?.id === targetId) {
+        setViewingInterview(null)
+      }
+      setDeletingInterview(null)
+      setFeedbackBanner(
+        res.message || `Deleted "${targetCompany}" interview record.`,
+      )
+      if (interviews.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        await fetchInterviewsData()
+      }
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Failed to delete interview record.')
+      setDeletingInterview(null)
     }
-    setDeletingInterview(null)
-    setFeedbackBanner(`Deleted "${targetTitle}" from local storage.`)
-  }
-
-  const handleResetSample = () => {
-    const restored = resetSampleInterviews()
-    setInterviews(restored)
-    clearFilters()
-    setFeedbackBanner(
-      'Restored sample preview interviews in local storage.',
-    )
   }
 
   return (
     <WorkspaceLayout
       title="Mock Interviews"
-      subtitle="Schedule rounds, record scores and feedback, and track interview progress"
+      subtitle="Log interview evaluations, 4-dimension scores, and live MySQL telemetry"
     >
       <div className="space-y-8">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchInterviewsData}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
+
         {feedbackBanner && (
           <div
             role="status"
@@ -264,14 +224,12 @@ export function MockInterviewsPage() {
 
         <InterviewOverviewSection
           overview={analytics.overview}
-          onAddInterview={() => setFormModalState({ mode: 'add' })}
-          onResetSample={handleResetSample}
-        />
-
-        <UpcomingInterviewsSection
-          upcomingScheduled={analytics.upcomingScheduled}
-          onSelectInterview={(item) => setViewingInterview(item)}
-          onUpdateStatus={(item) => setStatusModalTarget(item)}
+          isLoading={isLoading}
+          onAddInterview={() => {
+            setModalApiError('')
+            setFormModalState({ mode: 'add' })
+          }}
+          onRefresh={fetchInterviewsData}
         />
 
         {/* Interview Management Table & Cards */}
@@ -294,7 +252,7 @@ export function MockInterviewsPage() {
 
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-slate-400 tabular-nums">
-                Showing {filteredAndSorted.length} of {interviews.length}
+                Showing {interviews.length} of {totalItems}
               </span>
               {hasActiveFilters && (
                 <button
@@ -313,23 +271,23 @@ export function MockInterviewsPage() {
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <div className="relative sm:col-span-2 lg:col-span-4">
               <label htmlFor="interviews-search" className="sr-only">
-                Search by interview title or company name
+                Filter by company name
               </label>
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
                 id="interviews-search"
                 type="search"
-                value={searchQuery}
+                value={companyFilter}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value)
+                  setCompanyFilter(e.target.value)
                   setPage(1)
                 }}
-                placeholder="Search title or company name..."
+                placeholder="Filter by company name..."
                 className="w-full rounded-md border border-white/[0.12] bg-[#070A10] py-2 pr-3 pl-9 text-xs text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
               />
             </div>
 
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-3">
               <label htmlFor="interviews-filter-type" className="sr-only">
                 Filter by interview type
               </label>
@@ -351,148 +309,79 @@ export function MockInterviewsPage() {
               </select>
             </div>
 
-            <div className="lg:col-span-3">
-              <label htmlFor="interviews-filter-category" className="sr-only">
-                Filter by category
+            <div className="lg:col-span-2">
+              <label htmlFor="interviews-date-from" className="sr-only">
+                Date From
               </label>
-              <select
-                id="interviews-filter-category"
-                value={categoryFilter}
+              <input
+                id="interviews-date-from"
+                type="date"
+                value={dateFrom}
                 onChange={(e) => {
-                  setCategoryFilter(e.target.value)
+                  setDateFrom(e.target.value)
                   setPage(1)
                 }}
-                className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-3 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-              >
-                <option value="ALL">All Categories</option>
-                {INTERVIEW_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-2.5 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
+              />
             </div>
 
             <div className="lg:col-span-3">
-              <label htmlFor="interviews-filter-status" className="sr-only">
-                Filter by status
-              </label>
-              <select
-                id="interviews-filter-status"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value)
-                  setPage(1)
-                }}
-                className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-3 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-              >
-                <option value="ALL">All Statuses</option>
-                {INTERVIEW_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-6">
-              <div>
-                <label
-                  htmlFor="interviews-date-from"
-                  className="mb-1 block font-mono text-[10px] text-slate-500"
-                >
-                  Date From
-                </label>
-                <input
-                  id="interviews-date-from"
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => {
-                    setDateFrom(e.target.value)
-                    setPage(1)
-                  }}
-                  className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-2.5 py-1.5 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="interviews-date-to"
-                  className="mb-1 block font-mono text-[10px] text-slate-500"
-                >
-                  Date To
-                </label>
-                <input
-                  id="interviews-date-to"
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => {
-                    setDateTo(e.target.value)
-                    setPage(1)
-                  }}
-                  className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-2.5 py-1.5 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-6">
-              <label
-                htmlFor="interviews-sort-by"
-                className="mb-1 block font-mono text-[10px] text-slate-500"
-              >
+              <label htmlFor="interviews-sort-by" className="sr-only">
                 Sort Order
               </label>
               <select
                 id="interviews-sort-by"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-3 py-1.5 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
+                onChange={(e) => {
+                  setSortBy(e.target.value)
+                  setPage(1)
+                }}
+                className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-3 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
               >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="score_desc">Highest Score</option>
-                <option value="score_asc">Lowest Score</option>
-                <option value="upcoming">Upcoming Interviews</option>
-                <option value="recently_completed">Recently Completed</option>
+                <option value="date_desc">Interview Date (Newest)</option>
+                <option value="date_asc">Interview Date (Oldest)</option>
+                <option value="created_desc">Recently Logged</option>
+                <option value="created_asc">Oldest Logged</option>
               </select>
             </div>
           </div>
 
-          {/* Empty States vs Table / Cards */}
-          {interviews.length === 0 ? (
+          {isLoading && interviews.length === 0 ? (
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
+              <span>Loading mock interviews from MySQL...</span>
+            </div>
+          ) : !hasActiveFilters && totalItems === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
                 No mock interviews logged yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Schedule your first interview round or restore sample preview
-                records.
+                Log your first interview scorecard to start tracking rubric
+                trends in MySQL.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setFormModalState({ mode: 'add' })}
+                  onClick={() => {
+                    setModalApiError('')
+                    setFormModalState({ mode: 'add' })
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Interview</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleResetSample}
-                  className="rounded-md border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
-                >
-                  Restore Sample Data
-                </button>
               </div>
             </div>
-          ) : paginatedInterviews.length === 0 ? (
+          ) : interviews.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
                 No interviews match your active filters
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Try clearing or adjusting your search, type, category, status,
-                or date range.
+                Try clearing or adjusting your company filter, type, or date
+                range.
               </p>
               <button
                 type="button"
@@ -500,7 +389,7 @@ export function MockInterviewsPage() {
                 className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#0B101C] px-4 py-2 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white cursor-pointer"
               >
                 <FilterX className="h-3.5 w-3.5" />
-                <span>Clear Filters</span>
+                <span>Reset Filters</span>
               </button>
             </div>
           ) : (
@@ -510,91 +399,61 @@ export function MockInterviewsPage() {
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-white/[0.07] bg-[#080C15] font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                      <th className="px-4 py-3">Interview</th>
                       <th className="px-4 py-3">Company</th>
-                      <th className="px-4 py-3">Type / Category</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Score</th>
-                      <th className="px-4 py-3">Date / Duration</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3">Tech / PS / Comm / HR</th>
+                      <th className="px-4 py-3">Overall</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06]">
-                    {paginatedInterviews.map((item) => (
+                    {interviews.map((item) => (
                       <tr
                         key={item.id}
                         className="bg-[#0B101C] transition-colors hover:bg-[#0E1525]"
                       >
-                        <td className="max-w-[250px] px-4 py-3.5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setViewingInterview(item)}
-                              className="truncate text-left font-medium text-white hover:text-[#60A5FA] cursor-pointer"
-                            >
-                              {item.title}
-                            </button>
-                            {item.isSample && (
-                              <span className="shrink-0 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                                Sample
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 font-medium text-slate-200">
-                          {item.companyName}
-                        </td>
                         <td className="px-4 py-3.5">
-                          <div className="text-slate-200">{item.type}</div>
-                          <div className="mt-0.5 font-mono text-[10px] text-slate-500">
-                            {item.category}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span
-                            className={`inline-block rounded border px-2 py-0.5 font-mono text-[10px] ${statusBadgeClass(
-                              item.status,
-                            )}`}
+                          <button
+                            type="button"
+                            onClick={() => setViewingInterview(item)}
+                            className="text-left font-medium text-white hover:text-[#60A5FA] cursor-pointer"
                           >
-                            {item.status}
+                            {item.companyName}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="inline-block rounded border border-white/[0.1] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-[#60A5FA]">
+                            {item.type}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-[11px] text-[#14B8A6] tabular-nums">
-                          {item.score !== null && item.score !== undefined
-                            ? `${item.score}%`
-                            : '—'}
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-slate-300 tabular-nums">
+                          {item.interviewDate}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                          <div>{item.interviewDate}</div>
-                          <div className="mt-0.5 text-[10px] text-slate-500">
-                            {item.durationMinutes} mins
-                          </div>
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-slate-300 tabular-nums">
+                          {item.technicalScore} / {item.problemSolvingScore} /{' '}
+                          {item.communicationScore} / {item.hrScore}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#14B8A6] tabular-nums">
+                          {item.overallScore} / 10
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setStatusModalTarget(item)}
-                              aria-label={`Update status for ${item.title}`}
-                              title="Update Status"
-                              className="rounded-md border border-[#3B82F6]/35 bg-[#2563EB]/15 p-1.5 text-[#93C5FD] hover:bg-[#2563EB]/25 cursor-pointer"
-                            >
-                              <RefreshCw className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
                               onClick={() => setViewingInterview(item)}
-                              aria-label={`View ${item.title}`}
+                              aria-label={`View ${item.companyName}`}
                               className="rounded-md border border-white/[0.08] bg-[#080C15] p-1.5 text-slate-300 hover:border-white/25 hover:text-white cursor-pointer"
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                setModalApiError('')
                                 setFormModalState({ mode: 'edit', interview: item })
-                              }
-                              aria-label={`Edit ${item.title}`}
+                              }}
+                              aria-label={`Edit ${item.companyName}`}
                               className="rounded-md border border-white/[0.08] bg-[#080C15] p-1.5 text-slate-300 hover:border-[#3B82F6]/50 hover:text-white cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -602,7 +461,7 @@ export function MockInterviewsPage() {
                             <button
                               type="button"
                               onClick={() => setDeletingInterview(item)}
-                              aria-label={`Delete ${item.title}`}
+                              aria-label={`Delete ${item.companyName}`}
                               className="rounded-md border border-white/[0.08] bg-[#080C15] p-1.5 text-slate-300 hover:border-rose-500/50 hover:text-rose-300 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -617,7 +476,7 @@ export function MockInterviewsPage() {
 
               {/* Mobile / Tablet Cards */}
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:hidden">
-                {paginatedInterviews.map((item) => (
+                {interviews.map((item) => (
                   <article
                     key={item.id}
                     className="rounded-xl border border-white/[0.08] bg-[#080C15] p-4"
@@ -628,67 +487,43 @@ export function MockInterviewsPage() {
                         onClick={() => setViewingInterview(item)}
                         className="text-left text-sm font-semibold text-white hover:text-[#60A5FA] cursor-pointer"
                       >
-                        {item.title}
+                        {item.companyName}
                       </button>
-                      <span
-                        className={`shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] ${statusBadgeClass(
-                          item.status,
-                        )}`}
-                      >
-                        {item.status}
+                      <span className="shrink-0 rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6] tabular-nums">
+                        {item.overallScore} / 10
                       </span>
                     </div>
-
-                    <p className="mt-1 text-xs font-medium text-slate-300">
-                      {item.companyName}
-                    </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                       <span className="rounded border border-white/[0.08] bg-[#0B101C] px-2 py-0.5 text-[#60A5FA]">
                         {item.type}
                       </span>
-                      <span className="rounded border border-white/[0.08] bg-[#0B101C] px-2 py-0.5 text-slate-300">
-                        {item.category}
+                      <span className="rounded border border-white/[0.08] bg-[#0B101C] px-2 py-0.5 text-slate-300 tabular-nums">
+                        {item.interviewDate}
                       </span>
-                      {item.score !== null && item.score !== undefined && (
-                        <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 text-[#14B8A6] tabular-nums">
-                          Score: {item.score}%
-                        </span>
-                      )}
-                      {item.isSample && (
-                        <span className="rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-amber-300">
-                          Sample
-                        </span>
-                      )}
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
                       <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                        {item.interviewDate} · {item.durationMinutes}m
+                        T:{item.technicalScore} PS:{item.problemSolvingScore} C:
+                        {item.communicationScore} HR:{item.hrScore}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setStatusModalTarget(item)}
-                          aria-label={`Update status for ${item.title}`}
-                          className="rounded-md border border-[#3B82F6]/35 bg-[#2563EB]/15 p-1.5 text-[#93C5FD] cursor-pointer"
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => setViewingInterview(item)}
-                          aria-label={`View ${item.title}`}
+                          aria-label={`View ${item.companyName}`}
                           className="rounded-md border border-white/[0.1] bg-[#0B101C] p-1.5 text-slate-300 cursor-pointer"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setModalApiError('')
                             setFormModalState({ mode: 'edit', interview: item })
-                          }
-                          aria-label={`Edit ${item.title}`}
+                          }}
+                          aria-label={`Edit ${item.companyName}`}
                           className="rounded-md border border-white/[0.1] bg-[#0B101C] p-1.5 text-slate-300 cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -696,7 +531,7 @@ export function MockInterviewsPage() {
                         <button
                           type="button"
                           onClick={() => setDeletingInterview(item)}
-                          aria-label={`Delete ${item.title}`}
+                          aria-label={`Delete ${item.companyName}`}
                           className="rounded-md border border-white/[0.1] bg-[#0B101C] p-1.5 text-slate-300 hover:text-rose-300 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -774,17 +609,13 @@ export function MockInterviewsPage() {
           key={formModalState.interview?.id || formModalState.mode}
           mode={formModalState.mode}
           interview={formModalState.interview}
+          isSubmitting={isSaving}
+          apiError={modalApiError}
           onSave={handleSaveInterview}
-          onClose={() => setFormModalState(null)}
-        />
-      )}
-
-      {statusModalTarget && (
-        <InterviewStatusModal
-          key={`status-${statusModalTarget.id}-${statusModalTarget.updatedAt}`}
-          interview={statusModalTarget}
-          onSaveStatus={handleSaveStatus}
-          onClose={() => setStatusModalTarget(null)}
+          onClose={() => {
+            setModalApiError('')
+            setFormModalState(null)
+          }}
         />
       )}
 
@@ -794,17 +625,17 @@ export function MockInterviewsPage() {
           onClose={() => setViewingInterview(null)}
           onEdit={(item) => {
             setViewingInterview(null)
+            setModalApiError('')
             setFormModalState({ mode: 'edit', interview: item })
           }}
-          onUpdateStatus={(item) => setStatusModalTarget(item)}
           onDelete={(item) => setDeletingInterview(item)}
         />
       )}
 
       {deletingInterview && (
         <DeleteConfirmModal
-          title="Delete interview?"
-          itemLabel={deletingInterview.title}
+          title="Delete mock interview?"
+          itemLabel={`${deletingInterview.companyName} (${deletingInterview.type})`}
           onConfirm={handleConfirmDelete}
           onClose={() => setDeletingInterview(null)}
         />

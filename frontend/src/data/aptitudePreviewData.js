@@ -3,7 +3,6 @@ export const APTITUDE_CATEGORIES = [
   'Logical Reasoning',
   'Verbal Ability',
   'Data Interpretation',
-  'Mixed Aptitude',
 ]
 
 function daysAgoIso(daysAgo) {

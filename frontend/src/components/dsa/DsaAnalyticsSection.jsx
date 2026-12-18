@@ -60,7 +60,7 @@ export function DsaAnalyticsSection({ analytics, onSelectProblem }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#14B8A6]">
-            Local Telemetry
+            Live Telemetry
           </p>
           <h2
             id="dsa-analytics-heading"
@@ -70,7 +70,7 @@ export function DsaAnalyticsSection({ analytics, onSelectProblem }) {
           </h2>
         </div>
         <p className="font-mono text-[11px] text-slate-400">
-          Calculated live from localStorage records
+          Calculated live from MySQL database records
         </p>
       </div>
 

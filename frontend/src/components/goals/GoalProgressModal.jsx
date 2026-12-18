@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, TrendingUp, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, TrendingUp, X } from 'lucide-react'
 import {
   calculateCompletionPercentage,
   calculateGoalStatus,
-  validateProgressUpdate,
-} from '../../services/goalLocalService'
+} from '../../services/goalService'
 
-export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
-  const [progressInput, setProgressInput] = useState(() =>
-    goal ? String(goal.currentProgress) : '0',
-  )
+export function GoalProgressModal({
+  goal,
+  isSubmitting = false,
+  apiError = '',
+  onSaveProgress,
+  onClose,
+}) {
+  const [incrementInput, setIncrementInput] = useState('1')
+  const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -22,18 +26,18 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
 
   if (!goal) return null
 
-  const numericProgress = Number(progressInput)
-  const isValidPreview =
-    progressInput.trim() !== '' &&
-    Number.isFinite(numericProgress) &&
-    numericProgress >= 0 &&
-    numericProgress <= goal.targetValue
+  const numericIncrement = Number.parseInt(incrementInput, 10)
+  const isValidIncrement =
+    incrementInput.trim() !== '' &&
+    /^-?\d+$/.test(incrementInput.trim()) &&
+    numericIncrement !== 0 &&
+    goal.currentProgress + numericIncrement >= 0
 
-  const previewProgress = isValidPreview ? numericProgress : goal.currentProgress
-  const remaining = Math.max(
-    0,
-    Math.round((goal.targetValue - previewProgress) * 100) / 100,
-  )
+  const previewProgress = isValidIncrement
+    ? goal.currentProgress + numericIncrement
+    : goal.currentProgress
+
+  const remaining = Math.max(0, goal.targetValue - previewProgress)
   const previewPct = calculateCompletionPercentage(
     previewProgress,
     goal.targetValue,
@@ -46,15 +50,15 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateProgressUpdate(
-      progressInput,
-      goal.targetValue,
-    )
-    if (validationErrors.currentProgress) {
-      setError(validationErrors.currentProgress)
+    if (!/^-?\d+$/.test(incrementInput.trim()) || numericIncrement === 0) {
+      setError('Enter a non-zero integer increment (e.g. 1, 2, or -1).')
       return
     }
-    onSaveProgress(goal.id, Number(progressInput))
+    if (goal.currentProgress + numericIncrement < 0) {
+      setError('Total progress cannot drop below 0.')
+      return
+    }
+    onSaveProgress(goal.id, numericIncrement, notes)
   }
 
   return (
@@ -72,7 +76,7 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div className="min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
-              Progress Update
+              Log Progress History
             </p>
             <h2
               id="goal-progress-modal-title"
@@ -90,6 +94,16 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {apiError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <span>{apiError}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
@@ -125,45 +139,46 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
                 htmlFor="goal-progress-input"
                 className="text-xs font-medium text-slate-300"
               >
-                New Current Progress <span className="text-rose-400">*</span>
+                Progress Increment <span className="text-rose-400">*</span>
               </label>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const base = Number.isFinite(numericProgress)
-                      ? numericProgress
-                      : goal.currentProgress
-                    const nextVal = Math.min(goal.targetValue, Math.max(0, base + 1))
-                    setProgressInput(String(nextVal))
-                    setError('')
-                  }}
-                  className="rounded border border-white/[0.1] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:border-white/25 hover:text-white cursor-pointer"
-                >
-                  +1
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProgressInput(String(goal.targetValue))
-                    setError('')
-                  }}
-                  className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6] hover:bg-[#14B8A6]/20 cursor-pointer"
-                >
-                  Mark Complete
-                </button>
+                {[1, 2, 5].map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    onClick={() => {
+                      setIncrementInput(String(step))
+                      setError('')
+                    }}
+                    className="rounded border border-white/[0.1] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:border-white/25 hover:text-white cursor-pointer"
+                  >
+                    +{step}
+                  </button>
+                ))}
+                {goal.targetValue > goal.currentProgress && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIncrementInput(
+                        String(goal.targetValue - goal.currentProgress),
+                      )
+                      setError('')
+                    }}
+                    className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6] hover:bg-[#14B8A6]/20 cursor-pointer"
+                  >
+                    Complete
+                  </button>
+                )}
               </div>
             </div>
 
             <input
               id="goal-progress-input"
               type="number"
-              step="any"
-              min="0"
-              max={goal.targetValue}
-              value={progressInput}
+              step="1"
+              value={incrementInput}
               onChange={(e) => {
-                setProgressInput(e.target.value)
+                setIncrementInput(e.target.value)
                 setError('')
               }}
               aria-invalid={Boolean(error)}
@@ -180,11 +195,29 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
             )}
           </div>
 
+          <div>
+            <label
+              htmlFor="goal-progress-notes"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Notes <span className="text-slate-500">(Optional)</span>
+            </label>
+            <input
+              id="goal-progress-notes"
+              type="text"
+              maxLength={500}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Solved 3 graph BFS/DFS problems"
+              className="w-full rounded-md border border-white/[0.12] bg-[#070A10] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
+            />
+          </div>
+
           <div className="rounded-xl border border-white/[0.08] bg-[#080C15] p-3.5 text-xs">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-slate-300">
                 <TrendingUp className="h-3.5 w-3.5 text-[#14B8A6]" />
-                <span>Updated Completion</span>
+                <span>New Total: {previewProgress} / {goal.targetValue}</span>
               </span>
               <span className="font-mono font-semibold text-[#14B8A6] tabular-nums">
                 {previewPct}% · {previewStatus}
@@ -208,10 +241,11 @@ export function GoalProgressModal({ goal, onSaveProgress, onClose }) {
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Save Progress</span>
+              <span>{isSubmitting ? 'Logging...' : 'Save Progress'}</span>
             </button>
           </div>
         </form>

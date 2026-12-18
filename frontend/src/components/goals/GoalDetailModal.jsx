@@ -52,17 +52,14 @@ export function GoalDetailModal({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-[#60A5FA]">
-                {goal.category}
-              </span>
-              <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-slate-300">
                 {goal.type}
               </span>
               <span className="rounded border border-white/[0.08] bg-[#080C15] px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
                 {goal.status}
               </span>
-              {goal.isSample && (
-                <span className="rounded border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-                  Sample Preview
+              {goal.isOverdue && (
+                <span className="rounded border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] text-rose-300">
+                  Overdue
                 </span>
               )}
             </div>
@@ -113,6 +110,31 @@ export function GoalDetailModal({
               Remaining progress: {remaining}
             </p>
           </div>
+
+          {Array.isArray(goal.progressHistory) && goal.progressHistory.length > 0 && (
+            <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                Recent Progress History
+              </p>
+              <ul className="mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                {goal.progressHistory.map((entry) => (
+                  <li
+                    key={entry.progress_id}
+                    className="flex items-center justify-between gap-2 rounded border border-white/[0.05] bg-[#0B101C] px-2.5 py-1.5 text-[11px]"
+                  >
+                    <span className="truncate text-slate-300">
+                      {entry.notes || 'Progress update'}
+                    </span>
+                    <span className="shrink-0 font-mono text-[#14B8A6] tabular-nums">
+                      {entry.progress_increment > 0
+                        ? `+${entry.progress_increment}`
+                        : entry.progress_increment}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">

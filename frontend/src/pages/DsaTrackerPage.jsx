@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Eye,
   FilterX,
+  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react'
@@ -18,14 +21,15 @@ import {
   DSA_STATUSES,
   DSA_TOPICS,
 } from '../data/dsaSeedData'
+import { normalizeApiError } from '../services/api'
 import {
-  computeDsaAnalytics,
   createDsaProblem,
   deleteDsaProblem,
-  loadDsaProblems,
-  resetDsaSampleProblems,
+  getDsaAnalytics,
+  listDsaProblems,
+  mapDsaAnalyticsFromApi,
   updateDsaProblem,
-} from '../services/dsaLocalStorageService'
+} from '../services/dsaService'
 import { DsaOverviewSection } from '../components/dsa/DsaOverviewSection'
 import { DsaAnalyticsSection } from '../components/dsa/DsaAnalyticsSection'
 import { DsaProblemFormModal } from '../components/dsa/DsaProblemFormModal'
@@ -48,14 +52,29 @@ function statusBadgeClass(status) {
   if (status === 'Solved') {
     return 'border-[#14B8A6]/30 bg-[#14B8A6]/15 text-[#14B8A6]'
   }
-  if (status === 'In Progress') {
+  if (status === 'Attempted' || status === 'Revisit') {
     return 'border-amber-400/30 bg-amber-400/10 text-amber-300'
   }
   return 'border-white/[0.1] bg-white/[0.04] text-slate-300'
 }
 
+const EMPTY_ANALYTICS = mapDsaAnalyticsFromApi({})
+
 export function DsaTrackerPage() {
-  const [problems, setProblems] = useState(() => loadDsaProblems())
+  const [problems, setProblems] = useState([])
+  const [pagination, setPagination] = useState({
+    page: 1,
+    per_page: 6,
+    total_items: 0,
+    total_pages: 1,
+    has_next: false,
+    has_prev: false,
+  })
+  const [analytics, setAnalytics] = useState(EMPTY_ANALYTICS)
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [modalApiError, setModalApiError] = useState('')
 
   // Filter, search, sort & pagination state
   const [searchQuery, setSearchQuery] = useState('')
@@ -75,63 +94,48 @@ export function DsaTrackerPage() {
   const [deletingProblem, setDeletingProblem] = useState(null)
   const [feedbackBanner, setFeedbackBanner] = useState('')
 
-  const analytics = useMemo(() => computeDsaAnalytics(problems), [problems])
+  const fetchDsaData = useCallback(async () => {
+    setIsLoading(true)
+    setLoadError('')
+    const [sortFieldKey, sortOrder] =
+      sortBy === 'created_asc'
+        ? ['created_at', 'asc']
+        : sortBy === 'solving_desc'
+          ? ['solving_date', 'desc']
+          : sortBy === 'solving_asc'
+            ? ['solving_date', 'asc']
+            : ['created_at', 'desc']
 
-  const filteredAndSorted = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    try {
+      const [listResult, analyticsResult] = await Promise.all([
+        listDsaProblems({
+          page,
+          per_page: pageSize,
+          search: searchQuery,
+          platform: platformFilter,
+          difficulty: difficultyFilter,
+          topic: topicFilter,
+          solving_status: statusFilter,
+          start_date: dateFrom,
+          end_date: dateTo,
+          sort_by: sortFieldKey,
+          sort_order: sortOrder,
+        }),
+        getDsaAnalytics(),
+      ])
 
-    const filtered = problems.filter((item) => {
-      if (query && !item.title.toLowerCase().includes(query)) {
-        return false
-      }
-      if (platformFilter !== 'ALL' && item.platform !== platformFilter) {
-        return false
-      }
-      if (difficultyFilter !== 'ALL' && item.difficulty !== difficultyFilter) {
-        return false
-      }
-      if (topicFilter !== 'ALL' && item.topic !== topicFilter) {
-        return false
-      }
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) {
-        return false
-      }
-      if (dateFrom) {
-        if (!item.solvingDate || item.solvingDate < dateFrom) return false
-      }
-      if (dateTo) {
-        if (!item.solvingDate || item.solvingDate > dateTo) return false
-      }
-      return true
-    })
-
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'solving_desc') {
-        const aDate = a.solvingDate || ''
-        const bDate = b.solvingDate || ''
-        if (!aDate && !bDate) return (b.createdAt || '').localeCompare(a.createdAt || '')
-        if (!aDate) return 1
-        if (!bDate) return -1
-        const cmp = bDate.localeCompare(aDate)
-        return cmp !== 0 ? cmp : (b.createdAt || '').localeCompare(a.createdAt || '')
-      }
-      if (sortBy === 'solving_asc') {
-        const aDate = a.solvingDate || ''
-        const bDate = b.solvingDate || ''
-        if (!aDate && !bDate) return (a.createdAt || '').localeCompare(b.createdAt || '')
-        if (!aDate) return 1
-        if (!bDate) return -1
-        const cmp = aDate.localeCompare(bDate)
-        return cmp !== 0 ? cmp : (a.createdAt || '').localeCompare(b.createdAt || '')
-      }
-      if (sortBy === 'created_asc') {
-        return (a.createdAt || '').localeCompare(b.createdAt || '')
-      }
-      // default created_desc
-      return (b.createdAt || '').localeCompare(a.createdAt || '')
-    })
+      setProblems(listResult.items)
+      setPagination(listResult.pagination)
+      setAnalytics(analyticsResult)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Unable to load DSA problems from server.')
+    } finally {
+      setIsLoading(false)
+    }
   }, [
-    problems,
+    page,
+    pageSize,
     searchQuery,
     platformFilter,
     difficultyFilter,
@@ -142,12 +146,14 @@ export function DsaTrackerPage() {
     sortBy,
   ])
 
-  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize))
+  useEffect(() => {
+    fetchDsaData()
+  }, [fetchDsaData])
+
+  const paginatedProblems = problems
+  const totalItems = pagination.total_items ?? problems.length
+  const totalPages = Math.max(1, pagination.total_pages || 1)
   const safePage = Math.min(page, totalPages)
-  const paginatedProblems = useMemo(() => {
-    const start = (safePage - 1) * pageSize
-    return filteredAndSorted.slice(start, start + pageSize)
-  }, [filteredAndSorted, safePage, pageSize])
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
@@ -170,50 +176,80 @@ export function DsaTrackerPage() {
     setPage(1)
   }
 
-  const handleSaveProblem = (formValues) => {
-    if (formModalState?.mode === 'edit' && formModalState.problem) {
-      const { problems: updatedList } = updateDsaProblem(
-        problems,
-        formModalState.problem.id,
-        formValues,
-      )
-      setProblems(updatedList)
-      setFeedbackBanner(`Updated "${formValues.title.trim()}" in local storage.`)
-    } else {
-      const { problems: updatedList } = createDsaProblem(problems, formValues)
-      setProblems(updatedList)
-      setPage(1)
-      setFeedbackBanner(`Added "${formValues.title.trim()}" to local storage.`)
+  const handleSaveProblem = async (formValues) => {
+    setIsSaving(true)
+    setModalApiError('')
+    try {
+      if (formModalState?.mode === 'edit' && formModalState.problem) {
+        const res = await updateDsaProblem(formModalState.problem.id, formValues)
+        setFeedbackBanner(
+          res.message || `Updated "${formValues.title.trim()}" in MySQL.`,
+        )
+      } else {
+        const res = await createDsaProblem(formValues)
+        setPage(1)
+        setFeedbackBanner(
+          res.message || `Added "${formValues.title.trim()}" to MySQL.`,
+        )
+      }
+      setFormModalState(null)
+      await fetchDsaData()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setModalApiError(normalized.message || 'Failed to save DSA problem.')
+    } finally {
+      setIsSaving(false)
     }
-    setFormModalState(null)
   }
 
-  const handleConfirmDelete = (id) => {
+  const handleConfirmDelete = async (id) => {
     const target = problems.find((p) => p.id === id)
-    const updatedList = deleteDsaProblem(problems, id)
-    setProblems(updatedList)
-    setDeletingProblem(null)
-    if (viewingProblem?.id === id) {
-      setViewingProblem(null)
+    try {
+      const res = await deleteDsaProblem(id)
+      setDeletingProblem(null)
+      if (viewingProblem?.id === id) {
+        setViewingProblem(null)
+      }
+      setFeedbackBanner(
+        res.message || (target ? `Deleted "${target.title}".` : 'Deleted DSA problem.'),
+      )
+      if (problems.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        await fetchDsaData()
+      }
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Failed to delete DSA problem.')
+      setDeletingProblem(null)
     }
-    if (target) {
-      setFeedbackBanner(`Deleted "${target.title}" from local storage.`)
-    }
-  }
-
-  const handleResetSample = () => {
-    const restored = resetDsaSampleProblems()
-    setProblems(restored)
-    resetFilters()
-    setFeedbackBanner('Restored initial sample preview problems in local storage.')
   }
 
   return (
     <WorkspaceLayout
       title="DSA Tracker"
-      subtitle="Frontend problem tracking, filters, local persistence, and live progress analytics"
+      subtitle="Live problem tracking, filtering, MySQL persistence, and progress analytics"
     >
       <div className="space-y-8">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchDsaData}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
         {feedbackBanner && (
           <div
             role="status"
@@ -236,8 +272,12 @@ export function DsaTrackerPage() {
         {/* Overview KPI Section */}
         <DsaOverviewSection
           overview={analytics.overview}
-          onAddProblem={() => setFormModalState({ mode: 'add' })}
-          onResetSample={handleResetSample}
+          isLoading={isLoading}
+          onAddProblem={() => {
+            setModalApiError('')
+            setFormModalState({ mode: 'add' })
+          }}
+          onRefresh={fetchDsaData}
         />
 
         {/* Problem Management Section */}
@@ -260,7 +300,7 @@ export function DsaTrackerPage() {
 
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-slate-400 tabular-nums">
-                Showing {filteredAndSorted.length} of {problems.length}
+                Showing {problems.length} of {totalItems}
               </span>
               {hasActiveFilters && (
                 <button
@@ -454,30 +494,31 @@ export function DsaTrackerPage() {
           </div>
 
           {/* Empty States vs Table / Cards */}
-          {problems.length === 0 ? (
+          {isLoading && problems.length === 0 ? (
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
+              <span>Loading DSA problems from MySQL...</span>
+            </div>
+          ) : !hasActiveFilters && totalItems === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
                 No DSA problems logged yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Add your first problem or restore the sample preview dataset to
-                explore tracking and analytics.
+                Add your first problem to start tracking LeetCode,
+                GeeksforGeeks, and HackerRank progress in MySQL.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setFormModalState({ mode: 'add' })}
+                  onClick={() => {
+                    setModalApiError('')
+                    setFormModalState({ mode: 'add' })
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Problem</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetSample}
-                  className="rounded-md border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
-                >
-                  Restore Sample Data
                 </button>
               </div>
             </div>
@@ -766,9 +807,13 @@ export function DsaTrackerPage() {
           key={formModalState.problem?.id || formModalState.mode}
           mode={formModalState.mode}
           problem={formModalState.problem}
-          existingProblems={problems}
+          isSubmitting={isSaving}
+          apiError={modalApiError}
           onSave={handleSaveProblem}
-          onClose={() => setFormModalState(null)}
+          onClose={() => {
+            setModalApiError('')
+            setFormModalState(null)
+          }}
         />
       )}
 
@@ -779,6 +824,7 @@ export function DsaTrackerPage() {
           onClose={() => setViewingProblem(null)}
           onEdit={(p) => {
             setViewingProblem(null)
+            setModalApiError('')
             setFormModalState({ mode: 'edit', problem: p })
           }}
           onDelete={(p) => {

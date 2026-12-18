@@ -13,7 +13,7 @@ export const GOAL_STATUSES = [
   'Not Started',
   'In Progress',
   'Completed',
-  'Overdue',
+  'Missed',
 ]
 
 function offsetDaysYmd(offsetDays) {

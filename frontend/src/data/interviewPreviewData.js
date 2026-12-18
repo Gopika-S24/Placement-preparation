@@ -1,10 +1,10 @@
 export const INTERVIEW_TYPES = [
   'Technical',
+  'DSA & Coding',
+  'System Design',
   'HR',
   'Behavioral',
-  'Coding',
-  'System Design',
-  'Mixed',
+  'Full Loop',
 ]
 
 export const INTERVIEW_CATEGORIES = [

@@ -80,10 +80,10 @@ export function AptitudeTestDetailModal({ test, onClose, onEdit, onDelete }) {
           </div>
           <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">
             <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              Score Obtained
+              Score
             </dt>
             <dd className="mt-1 text-base font-semibold text-white tabular-nums">
-              {test.obtainedMarks} / {test.totalMarks}
+              {test.score}
             </dd>
           </div>
           <div className="rounded-lg border border-white/[0.07] bg-[#080C15] p-3">
@@ -132,12 +132,9 @@ export function AptitudeTestDetailModal({ test, onClose, onEdit, onDelete }) {
 
         <div className="mt-4 rounded-lg border border-white/[0.07] bg-[#080C15] p-3.5 text-xs">
           <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-            Notes
+            Timestamps
           </p>
-          <p className="mt-1.5 leading-relaxed text-slate-300">
-            {test.notes || 'No notes recorded for this test.'}
-          </p>
-          <p className="mt-2 font-mono text-[10px] text-slate-500">
+          <p className="mt-1.5 font-mono text-[11px] text-slate-400">
             Created {formatTimestamp(test.createdAt)} · Updated{' '}
             {formatTimestamp(test.updatedAt)}
           </p>

@@ -1,4 +1,12 @@
-export const DSA_PLATFORMS = ['LeetCode', 'GeeksforGeeks', 'HackerRank']
+export const DSA_PLATFORMS = [
+  'LeetCode',
+  'GeeksforGeeks',
+  'HackerRank',
+  'Codeforces',
+  'CodeChef',
+  'InterviewBit',
+  'Other',
+]
 
 export const DSA_DIFFICULTIES = ['Easy', 'Medium', 'Hard']
 
@@ -23,7 +31,7 @@ export const DSA_TOPICS = [
   'Other',
 ]
 
-export const DSA_STATUSES = ['Not Started', 'In Progress', 'Solved']
+export const DSA_STATUSES = ['Solved', 'Attempted', 'Revisit', 'Todo']
 
 function daysAgoIso(daysAgo) {
   const d = new Date()

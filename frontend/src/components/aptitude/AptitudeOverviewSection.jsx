@@ -1,9 +1,10 @@
-import { Database, Plus, RotateCcw, Trophy } from 'lucide-react'
+import { Database, Plus, RefreshCw, Trophy } from 'lucide-react'
 
 export function AptitudeOverviewSection({
   overview,
+  isLoading,
   onAddTest,
-  onResetSample,
+  onRefresh,
 }) {
   return (
     <section aria-labelledby="aptitude-overview-heading" className="space-y-4">
@@ -11,15 +12,10 @@ export function AptitudeOverviewSection({
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
                 <Database className="h-3 w-3" />
-                Local Preview Mode · Browser localStorage
+                Live Sync · Flask + MySQL
               </span>
-              {overview.sampleCount > 0 && (
-                <span className="font-mono text-[11px] text-slate-400">
-                  Includes {overview.sampleCount} sample preview tests
-                </span>
-              )}
             </div>
 
             <h2
@@ -29,21 +25,21 @@ export function AptitudeOverviewSection({
               Aptitude Performance Tracker
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Track Quantitative, Logical, Verbal, Data Interpretation, and
-              Mixed drills. Overall accuracy is computed from combined attempted
-              questions across all tests in{' '}
-              <code className="text-slate-300">localStorage</code>.
+              Track Quantitative Aptitude, Logical Reasoning, Verbal Ability,
+              and Data Interpretation tests. Accuracy is calculated
+              authoritatively on the Flask backend from MySQL records.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onResetSample}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#080C15] px-3.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white cursor-pointer"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#080C15] px-3.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white disabled:opacity-60 cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset Sample Data</span>
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
             </button>
 
             <button
@@ -122,7 +118,7 @@ export function AptitudeOverviewSection({
 
         <div className="rounded-xl border border-white/[0.08] bg-[#0B101C] p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-            Average Marks
+            Average Score
           </p>
           <p className="mt-2 text-2xl font-semibold text-white tabular-nums">
             {overview.averageMarks}

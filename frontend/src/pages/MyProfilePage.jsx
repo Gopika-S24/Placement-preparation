@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -6,34 +6,38 @@ import {
   CheckCircle2,
   Code2,
   Database,
+  Download,
   ExternalLink,
   FileText,
   GraduationCap,
+  Loader2,
   Pencil,
   Plus,
-  RotateCcw,
+  RefreshCw,
   Save,
-  Sparkles,
   Upload,
   User,
   X,
 } from 'lucide-react'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
 import { useAuth } from '../context/useAuth'
+import { apiClient, unwrapEnvelope } from '../services/api'
 import {
+  downloadResume,
+  getProfile,
+  normalizeProfileError,
   RESUME_ALLOWED_EXTENSIONS,
+  submitProfileSetup,
+  syncProfileSkills,
+  updateProfile,
+  uploadResume,
   validateResumeFile,
 } from '../services/profileService'
-import {
-  clearLocalProfile,
-  loadLocalProfile,
-  loadSamplePreviewProfile,
-  saveLocalProfile,
-} from '../services/profileLocalService'
 import {
   computeProfileCompletion,
   DEGREE_OPTIONS,
   formatFileBytes,
+  INITIAL_PROFILE_FORM,
   PROFILE_STEPS,
   SUGGESTED_PROFILE_SKILLS,
   TARGET_ROLE_OPTIONS,
@@ -58,10 +62,16 @@ function DisplayValue({ value, placeholder = 'Not provided' }) {
 }
 
 export function MyProfilePage() {
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
 
-  const [savedProfile, setSavedProfile] = useState(() => loadLocalProfile())
-  const [draft, setDraft] = useState(() => loadLocalProfile())
+  const [savedProfile, setSavedProfile] = useState(INITIAL_PROFILE_FORM)
+  const [draft, setDraft] = useState(INITIAL_PROFILE_FORM)
+  const [existingSkillRecords, setExistingSkillRecords] = useState([])
+  const [hasExistingProfile, setHasExistingProfile] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [isDownloadingResume, setIsDownloadingResume] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [skillInput, setSkillInput] = useState('')
   const [resumeFile, setResumeFile] = useState(null)
@@ -70,6 +80,64 @@ export function MyProfilePage() {
   const [formAlert, setFormAlert] = useState('')
 
   const fileInputRef = useRef(null)
+
+  const loadProfileData = useCallback(async () => {
+    setIsLoading(true)
+    setLoadError('')
+    try {
+      const [profileRes, skillsRes] = await Promise.all([
+        getProfile().catch((err) => {
+          if (err?.response?.status === 404) return null
+          throw err
+        }),
+        apiClient.get('/api/skills').catch(() => null),
+      ])
+
+      const rawSkills = skillsRes ? unwrapEnvelope(skillsRes.data) : null
+      const skillItems = Array.isArray(rawSkills?.items)
+        ? rawSkills.items
+        : Array.isArray(rawSkills)
+          ? rawSkills
+          : []
+      setExistingSkillRecords(skillItems)
+      const skillNames = skillItems
+        .map((item) => item?.skill_name)
+        .filter(Boolean)
+
+      if (profileRes?.formValues) {
+        const merged = {
+          ...INITIAL_PROFILE_FORM,
+          ...profileRes.formValues,
+          degree: profileRes.formValues.degree || INITIAL_PROFILE_FORM.degree,
+          targetRole:
+            profileRes.formValues.targetRole || INITIAL_PROFILE_FORM.targetRole,
+          skills: skillNames,
+        }
+        setHasExistingProfile(true)
+        setSavedProfile(merged)
+        setDraft(merged)
+      } else {
+        const emptyWithSkills = {
+          ...INITIAL_PROFILE_FORM,
+          skills: skillNames,
+        }
+        setHasExistingProfile(false)
+        setSavedProfile(emptyWithSkills)
+        setDraft(emptyWithSkills)
+      }
+    } catch (err) {
+      const normalized = normalizeProfileError(err)
+      setLoadError(
+        normalized.message || 'Unable to load profile data from the server.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadProfileData()
+  }, [loadProfileData])
 
   const activeProfile = isEditing ? draft : savedProfile
   const completion = useMemo(
@@ -149,7 +217,7 @@ export function MyProfilePage() {
     setIsEditing(false)
   }
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault()
     setFormAlert('')
 
@@ -165,37 +233,57 @@ export function MyProfilePage() {
       return
     }
 
-    const updated = saveLocalProfile(draft, resumeFile)
-    setSavedProfile(updated)
-    setDraft(updated)
-    setResumeFile(null)
-    setErrors({})
-    setIsEditing(false)
-    setFeedbackBanner(
-      'Profile changes saved locally in browser storage (cadence_profile_v1).',
-    )
+    setIsSaving(true)
+    try {
+      const saveResult = hasExistingProfile
+        ? await updateProfile(draft)
+        : await submitProfileSetup(draft)
+
+      await syncProfileSkills(draft.skills, existingSkillRecords)
+
+      if (resumeFile) {
+        await uploadResume(resumeFile)
+      }
+
+      try {
+        await refreshUser()
+      } catch {
+        // Non-blocking refresh
+      }
+
+      await loadProfileData()
+      setResumeFile(null)
+      setErrors({})
+      setIsEditing(false)
+      setFeedbackBanner(
+        saveResult?.message || 'Profile saved to Flask backend and MySQL.',
+      )
+    } catch (err) {
+      const normalized = normalizeProfileError(err)
+      setFormAlert(
+        normalized.message || 'Unable to save profile changes right now.',
+      )
+      if (Object.keys(normalized.fieldErrors).length > 0) {
+        setErrors((prev) => ({ ...prev, ...normalized.fieldErrors }))
+      }
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleLoadSample = () => {
-    const sample = loadSamplePreviewProfile()
-    setSavedProfile(sample)
-    setDraft(sample)
-    setResumeFile(null)
-    setErrors({})
-    setIsEditing(false)
-    setFeedbackBanner(
-      'Loaded sample preview profile into local browser storage.',
-    )
-  }
-
-  const handleResetProfile = () => {
-    const cleared = clearLocalProfile()
-    setSavedProfile(cleared)
-    setDraft(cleared)
-    setResumeFile(null)
-    setErrors({})
-    setIsEditing(false)
-    setFeedbackBanner('Cleared local profile storage.')
+  const handleResumeDownload = async () => {
+    setIsDownloadingResume(true)
+    setFormAlert('')
+    try {
+      await downloadResume(savedProfile.existingResumeName || 'resume.pdf')
+    } catch (err) {
+      const normalized = normalizeProfileError(err)
+      setFormAlert(
+        normalized.message || 'Unable to download resume from server.',
+      )
+    } finally {
+      setIsDownloadingResume(false)
+    }
   }
 
   const leetcodeHref = activeProfile.leetcodeUsername
@@ -227,6 +315,26 @@ export function MyProfilePage() {
           </div>
         )}
 
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={loadProfileData}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Header & Profile Completion Indicator */}
         <section
           aria-labelledby="my-profile-heading"
@@ -235,17 +343,14 @@ export function MyProfilePage() {
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                {savedProfile.isSample ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber-300">
-                    <Database className="h-3 w-3" />
-                    Sample Preview Profile · Local Browser Storage
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#080C15] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-300">
-                    <Database className="h-3 w-3 text-[#60A5FA]" />
-                    Local Browser Storage · Not synced to Flask/MySQL
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
+                  <Database className="h-3 w-3" />
+                  {isLoading
+                    ? 'Syncing profile with Flask + MySQL...'
+                    : hasExistingProfile
+                      ? 'Synced with Flask + MySQL'
+                      : 'Profile Setup Pending'}
+                </span>
                 {user?.username && (
                   <span className="font-mono text-[11px] text-slate-400">
                     Account: @{user.username}
@@ -277,29 +382,23 @@ export function MyProfilePage() {
                 <>
                   <button
                     type="button"
-                    onClick={handleLoadSample}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#080C15] px-3 py-2 text-xs font-medium text-slate-300 hover:border-white/25 hover:text-white cursor-pointer"
+                    onClick={loadProfileData}
+                    disabled={isLoading}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#080C15] px-3 py-2 text-xs font-medium text-slate-300 hover:border-white/25 hover:text-white disabled:opacity-60 cursor-pointer"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                    <span>Load Sample Preview</span>
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`}
+                    />
+                    <span>Refresh</span>
                   </button>
-                  {completion.completedCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleResetProfile}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#080C15] px-3 py-2 text-xs font-medium text-slate-300 hover:border-white/25 hover:text-white cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Clear Local</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={startEditing}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+                    disabled={isLoading}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    <span>Edit Profile</span>
+                    <span>{hasExistingProfile ? 'Edit Profile' : 'Complete Profile'}</span>
                   </button>
                 </>
               )}
@@ -354,16 +453,14 @@ export function MyProfilePage() {
         </section>
 
         {/* Incomplete Profile Guidance */}
-        {!isEditing && completion.percentage < 100 && (
+        {!isLoading && !isEditing && completion.percentage < 100 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3 text-xs text-amber-100">
             <div className="flex items-start gap-2.5">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
               <span>
-                Your local profile is currently{' '}
+                Your profile is currently{' '}
                 <strong>{completion.percentage}%</strong> complete. Click{' '}
-                <strong>Edit Profile</strong> to fill missing sections or{' '}
-                <strong>Load Sample Preview</strong> to inspect a populated
-                layout.
+                <strong>{hasExistingProfile ? 'Edit Profile' : 'Complete Profile'}</strong> to fill missing sections.
               </span>
             </div>
             <button
@@ -470,19 +567,21 @@ export function MyProfilePage() {
 
                     <div>
                       <label
-                        htmlFor="edit-location"
+                        htmlFor="edit-preferred-language"
                         className="mb-1.5 block text-xs font-medium text-slate-300"
                       >
-                        City / Location{' '}
+                        Preferred Language{' '}
                         <span className="text-slate-500">(Optional)</span>
                       </label>
                       <input
-                        id="edit-location"
+                        id="edit-preferred-language"
                         type="text"
-                        value={draft.location}
-                        onChange={(e) => updateField('location', e.target.value)}
-                        placeholder="e.g. Bengaluru, India"
-                        className={inputClass(false)}
+                        value={draft.preferredLanguage || ''}
+                        onChange={(e) =>
+                          updateField('preferredLanguage', e.target.value)
+                        }
+                        placeholder="e.g. Python, C++, Java"
+                        className={inputClass(Boolean(errors.preferredLanguage))}
                       />
                     </div>
                   </div>
@@ -846,10 +945,8 @@ export function MyProfilePage() {
                         </p>
                         <p className="mt-0.5 font-mono text-[10px] text-slate-400">
                           {resumeFile
-                            ? `${formatFileBytes(resumeFile.size)} · Pending save`
-                            : draft.existingResumeSize > 0
-                              ? `${formatFileBytes(draft.existingResumeSize)} · Saved locally`
-                              : 'Saved locally'}
+                            ? `${formatFileBytes(resumeFile.size)} · Ready to upload`
+                            : 'Stored on server'}
                         </p>
                       </div>
                       <button
@@ -884,10 +981,15 @@ export function MyProfilePage() {
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-5 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+                disabled={isSaving}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-5 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
               >
-                <Save className="h-3.5 w-3.5" />
-                <span>Save Changes</span>
+                {isSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
               </button>
             </div>
           </form>
@@ -929,10 +1031,10 @@ export function MyProfilePage() {
                 </div>
                 <div>
                   <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                    Location
+                    Preferred Language
                   </dt>
                   <dd className="mt-1">
-                    <DisplayValue value={savedProfile.location} />
+                    <DisplayValue value={savedProfile.preferredLanguage} />
                   </dd>
                 </div>
               </dl>
@@ -1096,31 +1198,43 @@ export function MyProfilePage() {
 
               {savedProfile.existingResumeName ? (
                 <div className="mt-4 rounded-xl border border-[#14B8A6]/30 bg-[#0A171B] p-4">
-                  <div className="flex items-start gap-3">
-                    <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[#14B8A6]" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-white">
-                        {savedProfile.existingResumeName}
-                      </p>
-                      <p className="mt-1 font-mono text-[11px] text-slate-400">
-                        {savedProfile.existingResumeSize > 0
-                          ? `${formatFileBytes(savedProfile.existingResumeSize)} · `
-                          : ''}
-                        Stored metadata in localStorage
-                      </p>
-                      {savedProfile.existingResumeUpdatedAt && (
-                        <p className="mt-1 font-mono text-[10px] text-slate-500">
-                          Updated:{' '}
-                          {new Date(
-                            savedProfile.existingResumeUpdatedAt,
-                          ).toLocaleDateString('en-US', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[#14B8A6]" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">
+                          {savedProfile.existingResumeName}
                         </p>
-                      )}
+                        <p className="mt-1 font-mono text-[11px] text-slate-400">
+                          Stored on Flask server
+                        </p>
+                        {savedProfile.existingResumeUpdatedAt && (
+                          <p className="mt-1 font-mono text-[10px] text-slate-500">
+                            Updated:{' '}
+                            {new Date(
+                              savedProfile.existingResumeUpdatedAt,
+                            ).toLocaleDateString('en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </p>
+                        )}
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleResumeDownload}
+                      disabled={isDownloadingResume}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#14B8A6]/35 bg-[#14B8A6]/15 px-3 py-1.5 text-xs font-medium text-[#14B8A6] hover:bg-[#14B8A6]/25 disabled:opacity-60 cursor-pointer"
+                    >
+                      {isDownloadingResume ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      <span>Download</span>
+                    </button>
                   </div>
                 </div>
               ) : (

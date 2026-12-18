@@ -1,46 +1,42 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, X } from 'lucide-react'
-import {
-  INTERVIEW_CATEGORIES,
-  INTERVIEW_STATUSES,
-  INTERVIEW_TYPES,
-} from '../../data/interviewPreviewData'
+import { AlertCircle, CheckCircle2, X } from 'lucide-react'
+import { INTERVIEW_TYPES } from '../../data/interviewPreviewData'
 import {
   getTodayYmd,
-  validateInterviewInput,
-} from '../../services/interviewLocalService'
+  validateInterviewFormInput,
+} from '../../services/interviewService'
 
 function buildInitialState(interview, todayYmd) {
   if (!interview) {
     return {
-      title: '',
       companyName: '',
       type: 'Technical',
-      category: 'DSA',
       interviewDate: todayYmd,
-      durationMinutes: '45',
-      status: 'Scheduled',
-      score: '',
+      technicalScore: '7.5',
+      problemSolvingScore: '7.5',
+      communicationScore: '8.0',
+      hrScore: '8.0',
       feedback: '',
-      areasForImprovement: '',
-      notes: '',
+      improvementNotes: '',
     }
   }
   return {
-    title: interview.title || '',
     companyName: interview.companyName || '',
     type: interview.type || 'Technical',
-    category: interview.category || 'DSA',
     interviewDate: interview.interviewDate || todayYmd,
-    durationMinutes: String(interview.durationMinutes ?? 45),
-    status: interview.status || 'Scheduled',
-    score:
-      interview.score !== null && interview.score !== undefined
-        ? String(interview.score)
+    technicalScore:
+      interview.technicalScore != null ? String(interview.technicalScore) : '',
+    problemSolvingScore:
+      interview.problemSolvingScore != null
+        ? String(interview.problemSolvingScore)
         : '',
+    communicationScore:
+      interview.communicationScore != null
+        ? String(interview.communicationScore)
+        : '',
+    hrScore: interview.hrScore != null ? String(interview.hrScore) : '',
     feedback: interview.feedback || '',
-    areasForImprovement: interview.areasForImprovement || '',
-    notes: interview.notes || '',
+    improvementNotes: interview.improvementNotes || '',
   }
 }
 
@@ -52,7 +48,14 @@ function inputClass(hasError) {
   }`
 }
 
-export function InterviewFormModal({ mode, interview, onSave, onClose }) {
+export function InterviewFormModal({
+  mode,
+  interview,
+  isSubmitting = false,
+  apiError = '',
+  onSave,
+  onClose,
+}) {
   const [todayYmd] = useState(() => getTodayYmd())
   const [form, setForm] = useState(() => buildInitialState(interview, todayYmd))
   const [errors, setErrors] = useState({})
@@ -70,16 +73,16 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => {
+      if (!prev[field]) return prev
       const next = { ...prev }
       delete next[field]
-      if (field === 'status') delete next.score
       return next
     })
   }
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateInterviewInput(form)
+    const validationErrors = validateInterviewFormInput(form)
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -102,13 +105,13 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-              {isEdit ? 'Edit Local Interview' : 'New Mock Interview'}
+              {isEdit ? 'Edit Interview Record' : 'New Mock Interview'}
             </p>
             <h2
               id="interview-form-modal-title"
               className="mt-1 text-lg font-semibold text-white"
             >
-              {isEdit ? 'Edit Mock Interview' : 'Add Mock Interview'}
+              {isEdit ? 'Edit Mock Interview' : 'Log Mock Interview'}
             </h2>
           </div>
           <button
@@ -121,32 +124,19 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="int-title"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Interview Title <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="int-title"
-                type="text"
-                value={form.title}
-                onChange={(e) => updateField('title', e.target.value)}
-                placeholder="e.g. System Design Mock Round"
-                aria-invalid={Boolean(errors.title)}
-                className={inputClass(Boolean(errors.title))}
-              />
-              {errors.title && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.title}
-                </p>
-              )}
-            </div>
+        {apiError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <span>{apiError}</span>
+          </div>
+        )}
 
-            <div>
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-1">
               <label
                 htmlFor="int-company"
                 className="mb-1.5 block text-xs font-medium text-slate-300"
@@ -158,7 +148,7 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
                 type="text"
                 value={form.companyName}
                 onChange={(e) => updateField('companyName', e.target.value)}
-                placeholder="e.g. Atlassian, Stripe, Peer Mock"
+                placeholder="e.g. Atlassian, Stripe"
                 aria-invalid={Boolean(errors.companyName)}
                 className={inputClass(Boolean(errors.companyName))}
               />
@@ -168,9 +158,7 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
                 </p>
               )}
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="int-type"
@@ -190,52 +178,13 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
                   </option>
                 ))}
               </select>
+              {errors.type && (
+                <p role="alert" className="mt-1 text-xs text-rose-400">
+                  {errors.type}
+                </p>
+              )}
             </div>
 
-            <div>
-              <label
-                htmlFor="int-category"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Category <span className="text-rose-400">*</span>
-              </label>
-              <select
-                id="int-category"
-                value={form.category}
-                onChange={(e) => updateField('category', e.target.value)}
-                className={inputClass(Boolean(errors.category))}
-              >
-                {INTERVIEW_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="int-status"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Status <span className="text-rose-400">*</span>
-              </label>
-              <select
-                id="int-status"
-                value={form.status}
-                onChange={(e) => updateField('status', e.target.value)}
-                className={inputClass(Boolean(errors.status))}
-              >
-                {INTERVIEW_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="int-date"
@@ -257,60 +206,118 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
                 </p>
               )}
             </div>
+          </div>
 
-            <div>
-              <label
-                htmlFor="int-duration"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Duration (minutes) <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="int-duration"
-                type="number"
-                min="1"
-                step="1"
-                value={form.durationMinutes}
-                onChange={(e) => updateField('durationMinutes', e.target.value)}
-                aria-invalid={Boolean(errors.durationMinutes)}
-                className={inputClass(Boolean(errors.durationMinutes))}
-              />
-              {errors.durationMinutes && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.durationMinutes}
-                </p>
-              )}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-300">
+                Evaluation Scores (0–10 scale){' '}
+                <span className="text-rose-400">*</span>
+              </p>
+              <span className="font-mono text-[10px] text-[#14B8A6]">
+                Overall score computed by backend
+              </span>
             </div>
-
-            <div>
-              <label
-                htmlFor="int-score"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Score (0–100){' '}
-                {form.status === 'Completed' ? (
-                  <span className="text-rose-400">*</span>
-                ) : (
-                  <span className="text-slate-500">(Optional)</span>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label
+                  htmlFor="int-tech-score"
+                  className="mb-1 block font-mono text-[11px] text-slate-400"
+                >
+                  Technical
+                </label>
+                <input
+                  id="int-tech-score"
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.5"
+                  value={form.technicalScore}
+                  onChange={(e) => updateField('technicalScore', e.target.value)}
+                  className={inputClass(Boolean(errors.technicalScore))}
+                />
+                {errors.technicalScore && (
+                  <p role="alert" className="mt-1 text-xs text-rose-400">
+                    {errors.technicalScore}
+                  </p>
                 )}
-              </label>
-              <input
-                id="int-score"
-                type="number"
-                min="0"
-                max="100"
-                step="0.5"
-                value={form.score}
-                onChange={(e) => updateField('score', e.target.value)}
-                placeholder={form.status === 'Completed' ? '0–100' : 'After round'}
-                aria-invalid={Boolean(errors.score)}
-                className={inputClass(Boolean(errors.score))}
-              />
-              {errors.score && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.score}
-                </p>
-              )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="int-ps-score"
+                  className="mb-1 block font-mono text-[11px] text-slate-400"
+                >
+                  Problem Solving
+                </label>
+                <input
+                  id="int-ps-score"
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.5"
+                  value={form.problemSolvingScore}
+                  onChange={(e) =>
+                    updateField('problemSolvingScore', e.target.value)
+                  }
+                  className={inputClass(Boolean(errors.problemSolvingScore))}
+                />
+                {errors.problemSolvingScore && (
+                  <p role="alert" className="mt-1 text-xs text-rose-400">
+                    {errors.problemSolvingScore}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="int-comm-score"
+                  className="mb-1 block font-mono text-[11px] text-slate-400"
+                >
+                  Communication
+                </label>
+                <input
+                  id="int-comm-score"
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.5"
+                  value={form.communicationScore}
+                  onChange={(e) =>
+                    updateField('communicationScore', e.target.value)
+                  }
+                  className={inputClass(Boolean(errors.communicationScore))}
+                />
+                {errors.communicationScore && (
+                  <p role="alert" className="mt-1 text-xs text-rose-400">
+                    {errors.communicationScore}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="int-hr-score"
+                  className="mb-1 block font-mono text-[11px] text-slate-400"
+                >
+                  HR / Fit
+                </label>
+                <input
+                  id="int-hr-score"
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.5"
+                  value={form.hrScore}
+                  onChange={(e) => updateField('hrScore', e.target.value)}
+                  className={inputClass(Boolean(errors.hrScore))}
+                />
+                {errors.hrScore && (
+                  <p role="alert" className="mt-1 text-xs text-rose-400">
+                    {errors.hrScore}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -336,35 +343,15 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
               htmlFor="int-improvements"
               className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              Areas for Improvement{' '}
+              Improvement Notes{' '}
               <span className="text-slate-500">(Optional)</span>
             </label>
             <textarea
               id="int-improvements"
               rows={2}
-              value={form.areasForImprovement}
-              onChange={(e) =>
-                updateField('areasForImprovement', e.target.value)
-              }
+              value={form.improvementNotes}
+              onChange={(e) => updateField('improvementNotes', e.target.value)}
               placeholder="Follow-up topics, pacing gaps, or edge cases to sharpen..."
-              className={inputClass(false)}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="int-notes"
-              className="mb-1.5 block text-xs font-medium text-slate-300"
-            >
-              Additional Notes{' '}
-              <span className="text-slate-500">(Optional)</span>
-            </label>
-            <textarea
-              id="int-notes"
-              rows={2}
-              value={form.notes}
-              onChange={(e) => updateField('notes', e.target.value)}
-              placeholder="Questions asked, links, or preparation checklist..."
               className={inputClass(false)}
             />
           </div>
@@ -379,10 +366,17 @@ export function InterviewFormModal({ mode, interview, onSave, onClose }) {
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isEdit ? 'Save Changes' : 'Save Interview'}</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Save Interview'}
+              </span>
             </button>
           </div>
         </form>

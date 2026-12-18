@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AlertCircle,
   Calendar,
   CheckCircle2,
   ExternalLink,
@@ -9,21 +10,23 @@ import {
   Globe,
   LayoutGrid,
   List,
+  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
 import { PROJECT_STATUSES } from '../data/projectsSeedData'
+import { normalizeApiError } from '../services/api'
 import {
   computeProjectsOverview,
   createProject,
   deleteProject,
-  loadProjects,
-  resetSampleProjects,
+  listProjects,
   updateProject,
-} from '../services/projectsLocalStorageService'
+} from '../services/projectService'
 import { ProjectOverviewSection } from '../components/projects/ProjectOverviewSection'
 import { ProjectFormModal } from '../components/projects/ProjectFormModal'
 import { ProjectDetailModal } from '../components/projects/ProjectDetailModal'
@@ -43,7 +46,11 @@ function statusBadgeClass(status) {
 }
 
 export function ProjectsPage() {
-  const [projects, setProjects] = useState(() => loadProjects())
+  const [projects, setProjects] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [modalApiError, setModalApiError] = useState('')
 
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
@@ -55,6 +62,24 @@ export function ProjectsPage() {
   const [viewingProject, setViewingProject] = useState(null)
   const [deletingProject, setDeletingProject] = useState(null)
   const [feedbackBanner, setFeedbackBanner] = useState('')
+
+  const fetchProjects = useCallback(async () => {
+    setIsLoading(true)
+    setLoadError('')
+    try {
+      const res = await listProjects()
+      setProjects(res.items)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Unable to load projects from server.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchProjects()
+  }, [fetchProjects])
 
   const overview = useMemo(
     () => computeProjectsOverview(projects),
@@ -121,48 +146,71 @@ export function ProjectsPage() {
     setTechFilter('ALL')
   }
 
-  const handleSaveProject = (formValues) => {
-    if (formModalState?.mode === 'edit' && formModalState.project) {
-      const { projects: next } = updateProject(
-        projects,
-        formModalState.project.id,
-        formValues,
-      )
-      setProjects(next)
-      setFeedbackBanner(`Updated "${formValues.title.trim()}" in local storage.`)
-    } else {
-      const { projects: next } = createProject(projects, formValues)
-      setProjects(next)
-      setFeedbackBanner(`Added "${formValues.title.trim()}" to local storage.`)
+  const handleSaveProject = async (formValues) => {
+    setIsSaving(true)
+    setModalApiError('')
+    try {
+      if (formModalState?.mode === 'edit' && formModalState.project) {
+        const res = await updateProject(formModalState.project.id, formValues)
+        setFeedbackBanner(res.message || `Updated "${formValues.title.trim()}" in MySQL.`)
+      } else {
+        const res = await createProject(formValues)
+        setFeedbackBanner(res.message || `Added "${formValues.title.trim()}" to MySQL.`)
+      }
+      setFormModalState(null)
+      await fetchProjects()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setModalApiError(normalized.message || 'Failed to save project.')
+    } finally {
+      setIsSaving(false)
     }
-    setFormModalState(null)
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingProject) return
     const targetTitle = deletingProject.title
-    const next = deleteProject(projects, deletingProject.id)
-    setProjects(next)
-    if (viewingProject?.id === deletingProject.id) {
-      setViewingProject(null)
+    const targetId = deletingProject.id
+    try {
+      const res = await deleteProject(targetId)
+      if (viewingProject?.id === targetId) {
+        setViewingProject(null)
+      }
+      setDeletingProject(null)
+      setFeedbackBanner(res.message || `Deleted "${targetTitle}".`)
+      await fetchProjects()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Failed to delete project.')
+      setDeletingProject(null)
     }
-    setDeletingProject(null)
-    setFeedbackBanner(`Deleted "${targetTitle}" from local storage.`)
-  }
-
-  const handleResetSample = () => {
-    const restored = resetSampleProjects()
-    setProjects(restored)
-    clearFilters()
-    setFeedbackBanner('Restored sample preview projects in local storage.')
   }
 
   return (
     <WorkspaceLayout
       title="Projects"
-      subtitle="Build and showcase your engineering portfolio with local browser persistence"
+      subtitle="Build and showcase your engineering portfolio backed by Flask and MySQL"
     >
       <div className="space-y-6">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchProjects}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
         {feedbackBanner && (
           <div
             role="status"
@@ -184,8 +232,12 @@ export function ProjectsPage() {
 
         <ProjectOverviewSection
           overview={overview}
-          onAddProject={() => setFormModalState({ mode: 'add' })}
-          onResetSample={handleResetSample}
+          isLoading={isLoading}
+          onAddProject={() => {
+            setModalApiError('')
+            setFormModalState({ mode: 'add' })
+          }}
+          onRefresh={fetchProjects}
         />
 
         {/* Controls & Portfolio Cards */}
@@ -331,30 +383,31 @@ export function ProjectsPage() {
           </div>
 
           {/* Empty States vs Cards */}
-          {projects.length === 0 ? (
+          {isLoading && projects.length === 0 ? (
+            <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
+              <span>Loading projects from MySQL...</span>
+            </div>
+          ) : projects.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
               <p className="text-sm font-medium text-white">
                 No projects added yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Add your first engineering project or restore sample preview
-                projects.
+                Add your first engineering project to showcase your technical
+                work in MySQL.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setFormModalState({ mode: 'add' })}
+                  onClick={() => {
+                    setModalApiError('')
+                    setFormModalState({ mode: 'add' })
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#3B82F6] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Project</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetSample}
-                  className="rounded-md border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
-                >
-                  Restore Sample Data
                 </button>
               </div>
             </div>
@@ -517,9 +570,13 @@ export function ProjectsPage() {
           key={formModalState.project?.id || formModalState.mode}
           mode={formModalState.mode}
           project={formModalState.project}
-          existingProjects={projects}
+          isSubmitting={isSaving}
+          apiError={modalApiError}
           onSave={handleSaveProject}
-          onClose={() => setFormModalState(null)}
+          onClose={() => {
+            setModalApiError('')
+            setFormModalState(null)
+          }}
         />
       )}
 
@@ -529,6 +586,7 @@ export function ProjectsPage() {
           onClose={() => setViewingProject(null)}
           onEdit={(proj) => {
             setViewingProject(null)
+            setModalApiError('')
             setFormModalState({ mode: 'edit', project: proj })
           }}
           onDelete={(proj) => setDeletingProject(proj)}

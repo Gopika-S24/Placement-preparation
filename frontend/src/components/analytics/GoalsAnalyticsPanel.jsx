@@ -22,7 +22,6 @@ export function GoalsAnalyticsPanel({ goals, provenance }) {
   const {
     overview,
     statusDistribution,
-    categoryDistribution,
     typeDistribution,
   } = goals
 
@@ -172,16 +171,16 @@ export function GoalsAnalyticsPanel({ goals, provenance }) {
         </AnalyticsChartCard>
 
         <AnalyticsChartCard
-          eyebrow="02 · Category Split"
-          title="Goal Category Distribution"
+          eyebrow="02 · Cadence Completion"
+          title="Average Completion Rate by Cadence (%)"
         >
           {!hasGoals ? (
-            <AnalyticsEmptyChart message="No goals recorded in this date window." />
+            <AnalyticsEmptyChart message="No goals recorded yet." />
           ) : (
             <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={categoryDistribution}
+                  data={typeDistribution}
                   margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
                 >
                   <CartesianGrid
@@ -189,31 +188,27 @@ export function GoalsAnalyticsPanel({ goals, provenance }) {
                     vertical={false}
                   />
                   <XAxis
-                    dataKey="shortLabel"
+                    dataKey="type"
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: '#CBD5E1', fontSize: 11 }}
                   />
                   <YAxis
-                    allowDecimals={false}
+                    domain={[0, 100]}
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: '#64748B', fontSize: 11 }}
                   />
-                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                  <Bar
-                    dataKey="count"
-                    name="Total"
-                    fill="#3B82F6"
-                    radius={[4, 4, 0, 0]}
-                    barSize={22}
+                  <Tooltip
+                    contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                    formatter={(v) => [`${v}%`, 'Avg Completion']}
                   />
                   <Bar
-                    dataKey="completed"
-                    name="Completed"
+                    dataKey="avgCompletion"
+                    name="Avg Completion %"
                     fill="#14B8A6"
                     radius={[4, 4, 0, 0]}
-                    barSize={22}
+                    barSize={26}
                   />
                 </BarChart>
               </ResponsiveContainer>

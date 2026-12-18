@@ -3,37 +3,31 @@ import { AlertCircle, Calculator, CheckCircle2, X } from 'lucide-react'
 import { APTITUDE_CATEGORIES } from '../../data/aptitudePreviewData'
 import {
   calculateTestAccuracy,
-  validateAptitudeTestInput,
-} from '../../services/aptitudeLocalService'
+  validateAptitudeFormInput,
+} from '../../services/aptitudeService'
 
 function buildInitialState(test, defaultDate) {
   if (!test) {
     return {
-      title: '',
       category: 'Quantitative Aptitude',
       totalQuestions: '25',
-      correctQuestions: '0',
-      incorrectQuestions: '0',
-      unattemptedQuestions: '25',
-      totalMarks: '25',
-      obtainedMarks: '0',
+      correctQuestions: '18',
+      incorrectQuestions: '5',
+      unattemptedQuestions: '2',
+      score: '18',
       timeTaken: '30',
       testDate: defaultDate,
-      notes: '',
     }
   }
   return {
-    title: test.title || '',
     category: test.category || 'Quantitative Aptitude',
     totalQuestions: String(test.totalQuestions ?? ''),
     correctQuestions: String(test.correctQuestions ?? ''),
     incorrectQuestions: String(test.incorrectQuestions ?? ''),
     unattemptedQuestions: String(test.unattemptedQuestions ?? ''),
-    totalMarks: String(test.totalMarks ?? ''),
-    obtainedMarks: String(test.obtainedMarks ?? ''),
+    score: String(test.score ?? ''),
     timeTaken: String(test.timeTaken ?? ''),
     testDate: test.testDate || defaultDate,
-    notes: test.notes || '',
   }
 }
 
@@ -45,7 +39,14 @@ function inputClass(hasError) {
   }`
 }
 
-export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
+export function AptitudeTestFormModal({
+  mode,
+  test,
+  isSubmitting = false,
+  apiError = '',
+  onSave,
+  onClose,
+}) {
   const [todayYmd] = useState(() => {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
@@ -95,7 +96,7 @@ export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateAptitudeTestInput(form)
+    const validationErrors = validateAptitudeFormInput(form)
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -107,7 +108,7 @@ export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="aptitude-form-modal-title"
+      aria-labelledby="apt-form-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -118,51 +119,38 @@ export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-              {isEdit ? 'Edit Local Test Record' : 'New Aptitude Test'}
+              {isEdit ? 'Edit Aptitude Record' : 'New Aptitude Test'}
             </p>
             <h2
-              id="aptitude-form-modal-title"
+              id="apt-form-modal-title"
               className="mt-1 text-lg font-semibold text-white"
             >
-              {isEdit ? 'Edit Aptitude Test' : 'Add Aptitude Test'}
+              {isEdit ? 'Edit Aptitude Test Record' : 'Log Aptitude Test'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close aptitude form"
+            aria-label="Close aptitude test form"
             className="rounded-md p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-12">
-            <div className="sm:col-span-7">
-              <label
-                htmlFor="apt-title"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Test Title <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="apt-title"
-                type="text"
-                value={form.title}
-                onChange={(e) => updateField('title', e.target.value)}
-                placeholder="e.g. Quantitative Speed Test #4"
-                aria-invalid={Boolean(errors.title)}
-                className={inputClass(Boolean(errors.title))}
-              />
-              {errors.title && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.title}
-                </p>
-              )}
-            </div>
+        {(apiError || errors.questionSum) && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <span>{apiError || errors.questionSum}</span>
+          </div>
+        )}
 
-            <div className="sm:col-span-5">
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
               <label
                 htmlFor="apt-category"
                 className="mb-1.5 block text-xs font-medium text-slate-300"
@@ -185,233 +173,6 @@ export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
               {errors.category && (
                 <p role="alert" className="mt-1 text-xs text-rose-400">
                   {errors.category}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Question Counts Grid */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#080C15] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                Question Breakdown
-              </span>
-              <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                Sum: {questionSum} / {form.totalQuestions || 0}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div>
-                <label
-                  htmlFor="apt-total-q"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Total Questions <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  id="apt-total-q"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={form.totalQuestions}
-                  onChange={(e) => updateField('totalQuestions', e.target.value)}
-                  aria-invalid={Boolean(errors.totalQuestions)}
-                  className={inputClass(Boolean(errors.totalQuestions))}
-                />
-                {errors.totalQuestions && (
-                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
-                    {errors.totalQuestions}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="apt-correct-q"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Correct <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  id="apt-correct-q"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.correctQuestions}
-                  onChange={(e) =>
-                    updateField('correctQuestions', e.target.value)
-                  }
-                  aria-invalid={Boolean(errors.correctQuestions)}
-                  className={inputClass(Boolean(errors.correctQuestions))}
-                />
-                {errors.correctQuestions && (
-                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
-                    {errors.correctQuestions}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="apt-incorrect-q"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Incorrect <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  id="apt-incorrect-q"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.incorrectQuestions}
-                  onChange={(e) =>
-                    updateField('incorrectQuestions', e.target.value)
-                  }
-                  aria-invalid={Boolean(errors.incorrectQuestions)}
-                  className={inputClass(Boolean(errors.incorrectQuestions))}
-                />
-                {errors.incorrectQuestions && (
-                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
-                    {errors.incorrectQuestions}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="apt-unattempted-q"
-                  className="mb-1 block text-xs font-medium text-slate-300"
-                >
-                  Unattempted <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  id="apt-unattempted-q"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.unattemptedQuestions}
-                  onChange={(e) =>
-                    updateField('unattemptedQuestions', e.target.value)
-                  }
-                  aria-invalid={Boolean(errors.unattemptedQuestions)}
-                  className={inputClass(Boolean(errors.unattemptedQuestions))}
-                />
-                {errors.unattemptedQuestions && (
-                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
-                    {errors.unattemptedQuestions}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {errors.questionSum && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-200"
-              >
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
-                <span>{errors.questionSum}</span>
-              </div>
-            )}
-
-            {/* Read-only Auto-Calculated Individual Test Accuracy */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2563EB]/25 bg-[#0B1222] px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-xs text-slate-300">
-                <Calculator className="h-4 w-4 text-[#60A5FA]" />
-                <span>
-                  Individual Test Accuracy{' '}
-                  <span className="font-mono text-[10px] text-slate-500">
-                    (auto-calculated, read-only)
-                  </span>
-                </span>
-              </div>
-              <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                <span className="text-slate-400">
-                  {attemptedCount > 0
-                    ? `${form.correctQuestions || 0} / ${attemptedCount} attempted`
-                    : '0 attempted'}
-                </span>
-                <span
-                  data-testid="aptitude-live-accuracy"
-                  className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/15 px-2 py-0.5 font-semibold text-[#14B8A6]"
-                >
-                  {liveAccuracy}%
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Marks, Time & Date */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label
-                htmlFor="apt-total-marks"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Total Marks <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="apt-total-marks"
-                type="number"
-                step="0.25"
-                min="0.25"
-                value={form.totalMarks}
-                onChange={(e) => updateField('totalMarks', e.target.value)}
-                aria-invalid={Boolean(errors.totalMarks)}
-                className={inputClass(Boolean(errors.totalMarks))}
-              />
-              {errors.totalMarks && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.totalMarks}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="apt-obtained-marks"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Obtained Marks <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="apt-obtained-marks"
-                type="number"
-                step="0.25"
-                min="0"
-                value={form.obtainedMarks}
-                onChange={(e) => updateField('obtainedMarks', e.target.value)}
-                aria-invalid={Boolean(errors.obtainedMarks)}
-                className={inputClass(Boolean(errors.obtainedMarks))}
-              />
-              {errors.obtainedMarks && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.obtainedMarks}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="apt-time-taken"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Time Taken (mins) <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="apt-time-taken"
-                type="number"
-                step="1"
-                min="1"
-                value={form.timeTaken}
-                onChange={(e) => updateField('timeTaken', e.target.value)}
-                aria-invalid={Boolean(errors.timeTaken)}
-                className={inputClass(Boolean(errors.timeTaken))}
-              />
-              {errors.timeTaken && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.timeTaken}
                 </p>
               )}
             </div>
@@ -440,21 +201,185 @@ export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="apt-notes"
-              className="mb-1.5 block text-xs font-medium text-slate-300"
+          {/* Question Counts Grid */}
+          <div className="rounded-xl border border-white/[0.08] bg-[#080C15] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                Question Breakdown
+              </span>
+              <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                Sum: {questionSum} / {form.totalQuestions || 0}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <label
+                  htmlFor="apt-total-q"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  Total Qs <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="apt-total-q"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={form.totalQuestions}
+                  onChange={(e) => updateField('totalQuestions', e.target.value)}
+                  className={inputClass(Boolean(errors.totalQuestions))}
+                />
+                {errors.totalQuestions && (
+                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
+                    {errors.totalQuestions}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="apt-correct-q"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  Correct <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="apt-correct-q"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.correctQuestions}
+                  onChange={(e) => updateField('correctQuestions', e.target.value)}
+                  className={inputClass(Boolean(errors.correctQuestions))}
+                />
+                {errors.correctQuestions && (
+                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
+                    {errors.correctQuestions}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="apt-incorrect-q"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  Incorrect <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="apt-incorrect-q"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.incorrectQuestions}
+                  onChange={(e) =>
+                    updateField('incorrectQuestions', e.target.value)
+                  }
+                  className={inputClass(Boolean(errors.incorrectQuestions))}
+                />
+                {errors.incorrectQuestions && (
+                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
+                    {errors.incorrectQuestions}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="apt-unattempted-q"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  Unattempted <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="apt-unattempted-q"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.unattemptedQuestions}
+                  onChange={(e) =>
+                    updateField('unattemptedQuestions', e.target.value)
+                  }
+                  className={inputClass(Boolean(errors.unattemptedQuestions))}
+                />
+                {errors.unattemptedQuestions && (
+                  <p role="alert" className="mt-1 text-[11px] text-rose-400">
+                    {errors.unattemptedQuestions}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Read-only Accuracy Preview */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#14B8A6]/30 bg-[#0A171B] px-4 py-3 text-xs">
+            <div className="flex items-center gap-2 text-slate-200">
+              <Calculator className="h-4 w-4 text-[#14B8A6]" />
+              <span>
+                Accuracy Preview{' '}
+                <span className="text-slate-400">
+                  ({form.correctQuestions || 0} / {attemptedCount} attempted ·
+                  authoritative value calculated by Flask)
+                </span>
+              </span>
+            </div>
+            <span
+              data-testid="aptitude-live-accuracy"
+              className="font-mono text-sm font-semibold text-[#14B8A6] tabular-nums"
             >
-              Notes <span className="text-slate-500">(Optional)</span>
-            </label>
-            <textarea
-              id="apt-notes"
-              rows={2}
-              value={form.notes}
-              onChange={(e) => updateField('notes', e.target.value)}
-              placeholder="Weak question patterns, pacing notes, or formulas to revise..."
-              className={inputClass(false)}
-            />
+              {liveAccuracy}%
+            </span>
+          </div>
+
+          {/* Score & Time */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="apt-score"
+                className="mb-1.5 block text-xs font-medium text-slate-300"
+              >
+                Score <span className="text-rose-400">*</span>
+              </label>
+              <input
+                id="apt-score"
+                type="number"
+                step="0.25"
+                min="0"
+                value={form.score}
+                onChange={(e) => updateField('score', e.target.value)}
+                aria-invalid={Boolean(errors.score)}
+                className={inputClass(Boolean(errors.score))}
+              />
+              {errors.score && (
+                <p role="alert" className="mt-1 text-xs text-rose-400">
+                  {errors.score}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="apt-time-taken"
+                className="mb-1.5 block text-xs font-medium text-slate-300"
+              >
+                Time Taken (mins) <span className="text-rose-400">*</span>
+              </label>
+              <input
+                id="apt-time-taken"
+                type="number"
+                step="1"
+                min="1"
+                value={form.timeTaken}
+                onChange={(e) => updateField('timeTaken', e.target.value)}
+                aria-invalid={Boolean(errors.timeTaken)}
+                className={inputClass(Boolean(errors.timeTaken))}
+              />
+              {errors.timeTaken && (
+                <p role="alert" className="mt-1 text-xs text-rose-400">
+                  {errors.timeTaken}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-white/[0.07] pt-4">
@@ -467,10 +392,17 @@ export function AptitudeTestFormModal({ mode, test, onSave, onClose }) {
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isEdit ? 'Save Changes' : 'Save Aptitude Test'}</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Save Test Record'}
+              </span>
             </button>
           </div>
         </form>

@@ -102,19 +102,17 @@ export function validateProfileSection(stepId, form, resumeFile = null) {
     } else if (
       !/^\d{4}$/.test(yearTrimmed) ||
       Number.isNaN(yearNum) ||
-      yearNum < 2020 ||
-      yearNum > 2032
+      yearNum < 2000 ||
+      yearNum > 2100
     ) {
       errors.graduationYear =
-        'Enter a valid 4-digit year between 2020 and 2032.'
+        'Enter a valid 4-digit year between 2000 and 2100.'
     }
 
     const cgpaTrimmed = form.cgpa.trim()
     const cgpaNum = Number.parseFloat(cgpaTrimmed)
-    if (!cgpaTrimmed) {
-      errors.cgpa = 'CGPA or percentage is required.'
-    } else if (Number.isNaN(cgpaNum) || cgpaNum <= 0 || cgpaNum > 100) {
-      errors.cgpa = 'Enter a valid CGPA (0–10) or percentage (0–100).'
+    if (cgpaTrimmed && (Number.isNaN(cgpaNum) || cgpaNum < 0 || cgpaNum > 10)) {
+      errors.cgpa = 'Enter a valid CGPA between 0.00 and 10.00.'
     }
   }
 
@@ -122,30 +120,19 @@ export function validateProfileSection(stepId, form, resumeFile = null) {
     if (!form.targetRole.trim()) {
       errors.targetRole = 'Select a target engineering role.'
     }
-    if (!Array.isArray(form.skills) || form.skills.length === 0) {
-      errors.skills = 'Add at least one technical skill.'
-    }
   }
 
   if (stepId === 'profiles') {
     const lcTrimmed = form.leetcodeUsername.trim()
-    if (!lcTrimmed) {
-      errors.leetcodeUsername = 'LeetCode username is required.'
-    } else if (!/^[a-zA-Z0-9_-]{2,40}$/.test(lcTrimmed)) {
+    if (lcTrimmed && !/^[a-zA-Z0-9_-]{2,80}$/.test(lcTrimmed)) {
       errors.leetcodeUsername =
         'Enter your LeetCode handle only (letters, numbers, _ or -, no spaces or URL).'
     }
 
     const ghTrimmed = form.githubUrl.trim()
-    if (!ghTrimmed) {
-      errors.githubUrl = 'GitHub profile URL is required.'
-    } else if (
-      !/^https?:\/\/(www\.)?github\.com\/[a-zA-Z0-9-]{1,39}\/?$/i.test(
-        ghTrimmed,
-      )
-    ) {
+    if (ghTrimmed && !/^https?:\/\/\S+$/i.test(ghTrimmed)) {
       errors.githubUrl =
-        'Enter a valid GitHub profile URL (e.g. https://github.com/username).'
+        'Enter a valid GitHub profile URL starting with http:// or https://.'
     }
   }
 

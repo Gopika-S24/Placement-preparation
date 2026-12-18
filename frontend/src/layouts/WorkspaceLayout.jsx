@@ -35,9 +35,9 @@ const WORKSPACE_NAV_ITEMS = [
 const INITIAL_NOTIFICATIONS = [
   {
     id: 'notif-contract',
-    title: 'Backend telemetry sync pending',
+    title: 'Flask & MySQL API connected',
     detail:
-      'Live metrics will populate once the Flask API server and API_CONTRACT.md endpoints are connected.',
+      'Your workspace modules are synced with your authenticated Flask API and MySQL database.',
     time: 'System',
     unread: true,
   },
@@ -45,7 +45,7 @@ const INITIAL_NOTIFICATIONS = [
     id: 'notif-profile',
     title: 'Profile Setup ready',
     detail:
-      'You can review or update your onboarding profile fields anytime from Profile Setup.',
+      'You can review or update your onboarding profile fields anytime from Profile Setup or My Profile.',
     time: 'Onboarding',
     unread: true,
   },

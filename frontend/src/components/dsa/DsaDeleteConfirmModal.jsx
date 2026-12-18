@@ -47,8 +47,8 @@ export function DsaDeleteConfirmModal({ problem, onConfirm, onClose }) {
         <p className="mt-3 text-xs leading-relaxed text-slate-400">
           Are you sure you want to remove{' '}
           <strong className="text-white">{problem.title}</strong> ({problem.platform})
-          from your local browser tracker? This cannot be undone unless you
-          reset sample data.
+          from your DSA tracker? This action permanently deletes the record from
+          MySQL.
         </p>
 
         <div className="mt-6 flex items-center justify-end gap-2.5">

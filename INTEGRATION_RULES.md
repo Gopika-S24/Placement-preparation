@@ -113,17 +113,18 @@ When an error is not field-specific (e.g., `401`, `404`, `500`), `errors` may be
 1. **Mock Interview Scores:** Each of `technical_score`, `problem_solving_score`, `communication_score`, `hr_score` is `0.00` to `10.00`.
    - `overall_score = round((technical_score + problem_solving_score + communication_score + hr_score) / 4, 2)`
 2. **Aptitude Accuracy:**
-   - `accuracy_percentage = round((correct_answers / total_questions) * 100, 2)`
-   - Aggregate accuracy across tests: `round((SUM(correct_answers) / SUM(total_questions)) * 100, 2)`
+   - `accuracy_percentage = round((correct_answers / attempted_questions) * 100, 2)` (where `attempted_questions = correct_answers + incorrect_answers`, returning `0.0` when `0` attempted)
+   - Aggregate accuracy across tests: `round((SUM(correct_answers) / SUM(attempted_questions)) * 100, 2)`
 3. **Goal Completion Percentage:**
    - Per goal: `min(round((current_progress / target_value) * 100, 2), 100.0)`
 4. **Placement Readiness Score (`0.00` to `100.00`):**
-   Computed dynamically from actual records across 5 weighted pillars:
-   - **DSA Readiness (30%):** Weighted solved problems relative to benchmark target (e.g., Easy=1, Medium=2, Hard=3; target score = 150 points -> `min(points / 150, 1) * 30`).
-   - **Aptitude Readiness (20%):** Overall aptitude accuracy percentage scaled to 20% (`(overall_accuracy / 100) * 20`).
-   - **Mock Interview Readiness (25%):** Average overall interview score (`0..10`) scaled to 25% (`(avg_overall_score / 10) * 25`).
-   - **Projects & Skills Readiness (15%):** Completed projects (up to 3 -> 10%) + tracked skills (up to 8 -> 5%).
-   - **Goal Consistency (10%):** Average completion percentage across active/completed goals (`(avg_goal_completion / 100) * 10`).
+   Computed dynamically from actual records across 6 configurable weighted pillars (`ANALYTICS_WEIGHT_*`):
+   - **DSA Performance (30%):** Weighted solved problems (Easy=1, Medium=2, Hard=3; default target 150 points).
+   - **Projects (20%):** Completed projects + portfolio/deployment URL completeness.
+   - **Technical Skills (15%):** Proficiency-weighted skill inventory + distinct category breadth.
+   - **Mock Interviews (15%):** Average overall interview score (`0..10`) scaled with sample-size confidence factor.
+   - **Aptitude Performance (10%):** Overall aptitude accuracy percentage scaled with sample-size confidence factor.
+   - **Goal Completion (10%):** Average completion % + completed goals ratio scaled with sample-size confidence factor.
 
 ---
 

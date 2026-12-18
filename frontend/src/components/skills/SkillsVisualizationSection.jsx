@@ -42,6 +42,10 @@ export function SkillsVisualizationSection({
           </div>
           <div className="flex items-center gap-3 font-mono text-[10px] text-slate-400">
             <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-xs bg-[#10B981]" />
+              Expert
+            </span>
+            <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-xs bg-[#14B8A6]" />
               Advanced
             </span>
@@ -79,6 +83,12 @@ export function SkillsVisualizationSection({
                 tick={{ fill: '#64748B', fontSize: 11 }}
               />
               <Tooltip contentStyle={TOOLTIP_STYLE} />
+              <Bar
+                dataKey="Expert"
+                stackId="proficiency"
+                fill="#10B981"
+                barSize={26}
+              />
               <Bar
                 dataKey="Advanced"
                 stackId="proficiency"

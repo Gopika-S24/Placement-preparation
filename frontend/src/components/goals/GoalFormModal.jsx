@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Calculator, CheckCircle2, X } from 'lucide-react'
-import { GOAL_CATEGORIES, GOAL_TYPES } from '../../data/goalPreviewData'
+import { AlertCircle, Calculator, CheckCircle2, X } from 'lucide-react'
+import { GOAL_TYPES } from '../../data/goalPreviewData'
 import {
   calculateCompletionPercentage,
   calculateGoalStatus,
   getTodayYmd,
-  validateGoalInput,
-} from '../../services/goalLocalService'
+  validateGoalFormInput,
+} from '../../services/goalService'
 
 function buildInitialState(goal, todayYmd) {
   if (!goal) {
     return {
       title: '',
       description: '',
-      category: 'DSA Practice',
       type: 'Weekly',
       targetValue: '10',
       currentProgress: '0',
@@ -24,7 +23,6 @@ function buildInitialState(goal, todayYmd) {
   return {
     title: goal.title || '',
     description: goal.description || '',
-    category: goal.category || 'DSA Practice',
     type: goal.type || 'Weekly',
     targetValue: String(goal.targetValue ?? ''),
     currentProgress: String(goal.currentProgress ?? 0),
@@ -41,7 +39,14 @@ function inputClass(hasError) {
   }`
 }
 
-export function GoalFormModal({ mode, goal, onSave, onClose }) {
+export function GoalFormModal({
+  mode,
+  goal,
+  isSubmitting = false,
+  apiError = '',
+  onSave,
+  onClose,
+}) {
   const [todayYmd] = useState(() => getTodayYmd())
   const [form, setForm] = useState(() => buildInitialState(goal, todayYmd))
   const [errors, setErrors] = useState({})
@@ -72,7 +77,6 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
     setErrors((prev) => {
       const next = { ...prev }
       delete next[field]
-      if (field === 'targetValue') delete next.currentProgress
       if (field === 'startDate') delete next.deadline
       return next
     })
@@ -80,7 +84,7 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const validationErrors = validateGoalInput(form)
+    const validationErrors = validateGoalFormInput(form, isEdit)
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -103,13 +107,13 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] pb-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-              {isEdit ? 'Edit Local Goal' : 'Create Preparation Goal'}
+              {isEdit ? 'Edit Goal Record' : 'Create Preparation Goal'}
             </p>
             <h2
               id="goal-form-modal-title"
               className="mt-1 text-lg font-semibold text-white"
             >
-              {isEdit ? 'Edit Goal' : 'Add Goal'}
+              {isEdit ? 'Edit Goal Details' : 'Create New Goal'}
             </h2>
           </div>
           <button
@@ -121,6 +125,16 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {apiError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <span>{apiError}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div>
@@ -151,8 +165,7 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
               htmlFor="goal-description"
               className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              Goal Description{' '}
-              <span className="text-slate-500">(Optional)</span>
+              Description <span className="text-slate-500">(Optional)</span>
             </label>
             <textarea
               id="goal-description"
@@ -164,40 +177,13 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="goal-category"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
-              >
-                Goal Category <span className="text-rose-400">*</span>
-              </label>
-              <select
-                id="goal-category"
-                value={form.category}
-                onChange={(e) => updateField('category', e.target.value)}
-                aria-invalid={Boolean(errors.category)}
-                className={inputClass(Boolean(errors.category))}
-              >
-                {GOAL_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-              {errors.category && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.category}
-                </p>
-              )}
-            </div>
-
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="goal-type"
                 className="mb-1.5 block text-xs font-medium text-slate-300"
               >
-                Goal Type <span className="text-rose-400">*</span>
+                Goal Cadence <span className="text-rose-400">*</span>
               </label>
               <select
                 id="goal-type"
@@ -212,15 +198,8 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
                   </option>
                 ))}
               </select>
-              {errors.type && (
-                <p role="alert" className="mt-1 text-xs text-rose-400">
-                  {errors.type}
-                </p>
-              )}
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="goal-target-value"
@@ -231,7 +210,7 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
               <input
                 id="goal-target-value"
                 type="number"
-                step="any"
+                step="1"
                 min="1"
                 value={form.targetValue}
                 onChange={(e) => updateField('targetValue', e.target.value)}
@@ -250,18 +229,24 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
                 htmlFor="goal-current-progress"
                 className="mb-1.5 block text-xs font-medium text-slate-300"
               >
-                Current Progress
+                Initial Progress
               </label>
               <input
                 id="goal-current-progress"
                 type="number"
-                step="any"
+                step="1"
                 min="0"
+                disabled={isEdit}
                 value={form.currentProgress}
                 onChange={(e) => updateField('currentProgress', e.target.value)}
                 aria-invalid={Boolean(errors.currentProgress)}
                 className={inputClass(Boolean(errors.currentProgress))}
               />
+              {isEdit && (
+                <p className="mt-1 font-mono text-[10px] text-slate-500">
+                  Use Log Progress to update count
+                </p>
+              )}
               {errors.currentProgress && (
                 <p role="alert" className="mt-1 text-xs text-rose-400">
                   {errors.currentProgress}
@@ -320,7 +305,7 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2563EB]/25 bg-[#080C15] px-4 py-3 text-xs">
             <div className="flex items-center gap-2 text-slate-300">
               <Calculator className="h-4 w-4 text-[#60A5FA]" />
-              <span>Auto-calculated Completion &amp; Status:</span>
+              <span>Completion &amp; Status Preview:</span>
             </div>
             <div className="flex items-center gap-2 font-mono tabular-nums">
               <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/15 px-2 py-0.5 text-[#14B8A6]">
@@ -342,10 +327,17 @@ export function GoalFormModal({ mode, goal, onSave, onClose }) {
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#3B82F6] disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isEdit ? 'Save Changes' : 'Save Goal'}</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEdit
+                    ? 'Save Changes'
+                    : 'Create Goal'}
+              </span>
             </button>
           </div>
         </form>
