@@ -21,6 +21,7 @@ from app.utils.validators import (
     validate_project_query_params,
     validate_skill_payload,
     validate_skill_query_params,
+    validate_trends_query_params,
     validate_username,
 )
 
@@ -46,4 +47,5 @@ __all__ = [
     "validate_project_query_params",
     "validate_skill_payload",
     "validate_skill_query_params",
+    "validate_trends_query_params",
 ]

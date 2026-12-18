@@ -881,3 +881,26 @@ def validate_goal_query_params(args) -> tuple[dict, dict[str, str]]:
         params["search"] = search.strip()
 
     return params, errors
+
+
+def validate_trends_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate query parameters for GET /api/analytics/trends."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    period = (args.get("period") or "weekly").strip().lower()
+    if period not in {"weekly", "monthly"}:
+        errors["period"] = "period must be 'weekly' or 'monthly'"
+    else:
+        params["period"] = period
+
+    raw_limit = args.get("limit", "8")
+    try:
+        limit = int(raw_limit)
+        if limit < 1 or limit > 24:
+            raise ValueError
+        params["limit"] = limit
+    except (TypeError, ValueError):
+        errors["limit"] = "limit must be an integer between 1 and 24"
+
+    return params, errors

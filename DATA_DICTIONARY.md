@@ -205,3 +205,16 @@ All columns use `snake_case`. Timestamps use UTC `DATETIME` (serialized as ISO 8
 | `progress_value_after` | `INT UNSIGNED` | No | — | Integer `>= 0` | Snapshot of `goals.current_progress` after update. |
 | `notes` | `VARCHAR(500)` | Yes | `NULL` | Max 500 chars | Optional note explaining the progress log. |
 | `logged_at` | `DATETIME` | No | `CURRENT_TIMESTAMP` | ISO 8601 UTC timestamp | Timestamp when progress was logged. |
+
+---
+
+## 12. Derived Dashboard & Readiness Metrics (Computed, Not Stored)
+
+- `profile_completion_percentage`: Percentage of 12 key profile fields (`full_name`, `email`, `phone`, `college_name`, `degree`, `branch`, `graduation_year`, `cgpa`, `target_role`, `preferred_language`, `github_url`, `resume_path`) populated in `student_profiles`.
+- `placement_readiness_score` (`0.00`–`100.00`): Weighted sum across configurable `READINESS_WEIGHTS` (default: DSA `30%`, Projects `20%`, Technical Skills `15%`, Mock Interviews `15%`, Aptitude `10%`, Goals `10%`).
+  - **DSA (`30%`):** `min((easy_solved * 1 + medium_solved * 2 + hard_solved * 3) / 150, 1.0) * weight`
+  - **Projects (`20%`):** `(0.85 * min(completed / 3, 1.0) + 0.15 * min(completed_with_links / 2, 1.0)) * weight` (0 if `completed == 0`)
+  - **Technical Skills (`15%`):** `(0.70 * min(sum(proficiency_weight) / 24, 1.0) + 0.30 * min(distinct_categories / 4, 1.0)) * weight` (0 if `count == 0`)
+  - **Mock Interviews (`15%`):** `(avg_overall_score / 10) * (0.7 + 0.3 * min(total_interviews / 3, 1.0)) * weight` (0 if `total_interviews == 0`)
+  - **Aptitude (`10%`):** `(overall_accuracy / 100) * (0.7 + 0.3 * min(total_tests / 4, 1.0)) * weight` (0 if `total_tests == 0`)
+  - **Goals (`10%`):** `(0.6 * (avg_completion / 100) + 0.4 * (completed_goals / total_goals)) * (0.7 + 0.3 * min(total_goals / 3, 1.0)) * weight` (0 if `total_goals == 0`)

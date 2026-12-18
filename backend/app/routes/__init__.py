@@ -1,5 +1,6 @@
 from flask import Flask
 
+from app.routes.analytics import analytics_bp
 from app.routes.aptitude import aptitude_bp
 from app.routes.auth import auth_bp
 from app.routes.dsa import dsa_bp
@@ -22,3 +23,4 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(interviews_bp)
     app.register_blueprint(aptitude_bp)
     app.register_blueprint(goals_bp)
+    app.register_blueprint(analytics_bp)

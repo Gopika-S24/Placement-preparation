@@ -8,7 +8,7 @@ Modular REST API backend built with **Python**, **Flask**, **SQLAlchemy**, **Fla
 
 This backend serves a separately developed React.js frontend over JSON REST APIs. It is organized using the Flask Application Factory pattern with clear separation of configuration, extensions, models, routes, services, and utilities.
 
-Current phase: **Phase 7 — Health, Authentication, Profile, DSA Tracker, Projects & Technical Skills, Mock Interview Tracker, Aptitude Tracker, and Goals & Progress Tracking**.
+Current phase: **Phase 8 (All Backend Phases Complete) — Health, Authentication, Profile, DSA Tracker, Projects & Technical Skills, Mock Interview Tracker, Aptitude Tracker, Goals & Progress Tracking, and Dashboard & Analytics**.
 
 ---
 
@@ -56,6 +56,7 @@ backend/
 │   │   ├── interviews.py      # /api/interviews/* endpoints
 │   │   ├── aptitude.py        # /api/aptitude/* endpoints
 │   │   ├── goals.py           # /api/goals/* endpoints
+│   │   ├── analytics.py       # /api/dashboard & /api/analytics/* endpoints
 │   │   ├── projects.py        # /api/projects/* endpoints
 │   │   └── skills.py          # /api/skills/* endpoints
 │   ├── services/
@@ -66,6 +67,7 @@ backend/
 │   │   ├── interview_service.py
 │   │   ├── aptitude_service.py
 │   │   ├── goal_service.py
+│   │   ├── analytics_service.py
 │   │   ├── project_service.py
 │   │   └── skill_service.py   # Business logic layer
 │   ├── utils/
@@ -83,6 +85,7 @@ backend/
 │   ├── test_interviews.py
 │   ├── test_aptitude.py
 │   ├── test_goals.py
+│   ├── test_dashboard_and_analytics.py
 │   └── test_projects_and_skills.py # Pytest suites
 ├── .env                       # Local environment variables (git-ignored)
 ├── .env.example               # Template for required environment variables

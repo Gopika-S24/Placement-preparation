@@ -719,7 +719,7 @@ Logs an incremental progress update in `goal_progress_history` and updates `goal
 ## 9. Dashboard & Analytics Module
 
 ### 9.1 `GET /api/dashboard`
-Aggregates key summary cards and recent activity for the main dashboard.
+Aggregates key summary cards, welcome details, and placement readiness score for the main dashboard.
 - **Auth:** JWT Required
 - **Success Response (`200 OK`):**
 ```json
@@ -728,7 +728,16 @@ Aggregates key summary cards and recent activity for the main dashboard.
   "message": "Dashboard data retrieved successfully",
   "data": {
     "profile_completed": true,
+    "welcome": {
+      "student_name": "Rahul Sharma",
+      "username": "rahul_dev",
+      "profile_completed": true,
+      "profile_completion_percentage": 91.67,
+      "graduation_year": 2027,
+      "department": "CSE"
+    },
     "dsa_summary": {
+      "total_problems": 45,
       "total_solved": 38,
       "easy_solved": 18,
       "medium_solved": 15,
@@ -737,12 +746,14 @@ Aggregates key summary cards and recent activity for the main dashboard.
     "projects_summary": {
       "total": 4,
       "completed": 2,
-      "in_progress": 2
+      "in_progress": 2,
+      "completion_percentage": 50.0
     },
     "skills_count": 10,
     "aptitude_summary": {
       "total_tests": 8,
-      "overall_accuracy_percentage": 80.0
+      "overall_accuracy_percentage": 80.0,
+      "average_score": 24.0
     },
     "interviews_summary": {
       "total_interviews": 6,
@@ -750,28 +761,35 @@ Aggregates key summary cards and recent activity for the main dashboard.
     },
     "goals_summary": {
       "total_goals": 5,
+      "active_goals": 3,
       "completed_goals": 2,
+      "overdue_goals": 0,
       "average_completion_percentage": 68.5
     },
-    "placement_readiness_score": 76.4
+    "placement_readiness_score": 76.4,
+    "readiness": {
+      "placement_readiness_score": 76.4,
+      "readiness_level": "Interview Ready",
+      "breakdown": {}
+    }
   }
 }
 ```
 
 ### 9.2 `GET /api/analytics/overview`
-Detailed cross-module statistics (difficulty, topic, skill category, project status, aptitude category, interview breakdown, goal completion).
+Detailed cross-module statistics (`dsa`, `projects`, `skills`, `mock_interviews`, `aptitude`, `goals`, and `readiness`).
 - **Auth:** JWT Required
 - **Success Response (`200 OK`):** Full aggregated breakdown across all modules.
 
 ### 9.3 `GET /api/analytics/trends`
 - **Auth:** JWT Required
 - **Query Params:** `period` (`weekly` | `monthly`, default `weekly`), `limit` (integer `1..24`, default `8`).
-- **Success Response (`200 OK`):** Time-bucketed trend arrays for DSA problems solved, aptitude accuracy, mock interview average scores, and goal progress logs.
+- **Success Response (`200 OK`):** Chart.js-ready `labels` and time-bucketed arrays (`dsa_solved`, `aptitude_practice`, `mock_interviews`, `project_completion`, `goal_progress`).
 
 ### 9.4 `GET /api/analytics/improvements`
-Identifies weakest DSA topics, lowest-accuracy aptitude categories, lowest mock interview score dimension, and overdue/behind-schedule goals computed from database records.
+Identifies weakest DSA topics (`dsa_weak_topics`), lowest-accuracy aptitude categories (`aptitude_weak_categories`), lowest mock interview score dimensions (`interview_weak_dimensions`), overdue/behind-schedule goals (`overdue_or_behind_goals`), incomplete projects (`incomplete_projects`), and data-driven `recommendations` computed strictly from database records.
 - **Auth:** JWT Required
-- **Success Response (`200 OK`):** Data-driven improvement insights and weak-area metrics.
+- **Success Response (`200 OK`):** Data-driven improvement insights and weak-area metrics (`has_sufficient_data` indicates whether records exist).
 
 ### 9.5 `GET /api/analytics/readiness`
 - **Auth:** JWT Required
@@ -783,18 +801,32 @@ Identifies weakest DSA topics, lowest-accuracy aptitude categories, lowest mock 
   "data": {
     "placement_readiness_score": 76.4,
     "readiness_level": "Interview Ready",
+    "weights": {
+      "dsa": 30.0,
+      "projects": 20.0,
+      "skills": 15.0,
+      "interviews": 15.0,
+      "aptitude": 10.0,
+      "goals": 10.0
+    },
     "breakdown": {
       "dsa_score": 21.8,
       "dsa_max": 30.0,
-      "aptitude_score": 16.0,
-      "aptitude_max": 20.0,
-      "interview_score": 20.0,
-      "interview_max": 25.0,
-      "projects_skills_score": 11.75,
-      "projects_skills_max": 15.0,
-      "goals_score": 6.85,
+      "projects_score": 16.0,
+      "projects_max": 20.0,
+      "skills_score": 11.25,
+      "skills_max": 15.0,
+      "projects_skills_score": 27.25,
+      "projects_skills_max": 35.0,
+      "interview_score": 12.0,
+      "interview_max": 15.0,
+      "aptitude_score": 8.0,
+      "aptitude_max": 10.0,
+      "goals_score": 7.35,
       "goals_max": 10.0
-    }
+    },
+    "categories": [],
+    "improvement_opportunities": []
   }
 }
 ```

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Placement Preparation & Progress Tracking Platform API",
-    "description": "Postman collection for Placement Preparation & Progress Tracking Platform API (Phases 1-7).",
+    "description": "Postman collection for Placement Preparation & Progress Tracking Platform API (Phases 1-8 Complete).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -808,6 +808,75 @@
               "raw": "{{base_url}}/api/goals/analytics",
               "host": ["{{base_url}}"],
               "path": ["api", "goals", "analytics"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard & Analytics",
+      "item": [
+        {
+          "name": "Get Main Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dashboard"]
+            }
+          }
+        },
+        {
+          "name": "Get Analytics Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/analytics/overview",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "overview"]
+            }
+          }
+        },
+        {
+          "name": "Get Analytics Trends (Weekly / Monthly)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/analytics/trends?period=weekly&limit=8",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "trends"],
+              "query": [
+                { "key": "period", "value": "weekly" },
+                { "key": "limit", "value": "8" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Improvement Insights",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/analytics/improvements",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "improvements"]
+            }
+          }
+        },
+        {
+          "name": "Get Placement Readiness Score",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/analytics/readiness",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "readiness"]
             }
           }
         }

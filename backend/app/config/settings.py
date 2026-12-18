@@ -62,6 +62,15 @@ class BaseConfig:
     CORS_ORIGINS = _parse_cors_origins()
     JSON_SORT_KEYS = False
 
+    READINESS_WEIGHTS = {
+        "dsa": float(os.getenv("READINESS_WEIGHT_DSA", "30.0")),
+        "projects": float(os.getenv("READINESS_WEIGHT_PROJECTS", "20.0")),
+        "skills": float(os.getenv("READINESS_WEIGHT_SKILLS", "15.0")),
+        "interviews": float(os.getenv("READINESS_WEIGHT_INTERVIEWS", "15.0")),
+        "aptitude": float(os.getenv("READINESS_WEIGHT_APTITUDE", "10.0")),
+        "goals": float(os.getenv("READINESS_WEIGHT_GOALS", "10.0")),
+    }
+
 
 class DevelopmentConfig(BaseConfig):
     """Development environment configuration."""
