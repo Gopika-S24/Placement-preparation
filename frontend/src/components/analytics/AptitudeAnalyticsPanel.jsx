@@ -6,7 +6,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,11 +18,8 @@ import {
 } from './AnalyticsChartCard'
 
 export function AptitudeAnalyticsPanel({ aptitude, provenance }) {
-  const { overview, categoryStats, questionBreakdown, marksTrend } = aptitude
+  const { overview, categoryStats, marksTrend } = aptitude
   const hasTests = overview.totalTests > 0
-  const correctVsIncorrect = questionBreakdown.filter(
-    (q) => q.label === 'Correct' || q.label === 'Incorrect',
-  )
 
   return (
     <section
@@ -134,7 +130,7 @@ export function AptitudeAnalyticsPanel({ aptitude, provenance }) {
         </div>
       </div>
 
-      {/* 4 Charts (2x2 Grid) */}
+      {/* 2 Charts */}
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <AnalyticsChartCard
           eyebrow="01 · Category Accuracy"
@@ -232,95 +228,6 @@ export function AptitudeAnalyticsPanel({ aptitude, provenance }) {
                     fill="url(#anAptTrendFill)"
                   />
                 </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </AnalyticsChartCard>
-
-        <AnalyticsChartCard
-          eyebrow="03 · Answer Comparison"
-          title="Correct vs Incorrect Questions"
-        >
-          {!hasTests ? (
-            <AnalyticsEmptyChart message="No aptitude questions recorded in this window." />
-          ) : (
-            <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={correctVsIncorrect}
-                  margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    stroke="rgba(255,255,255,0.05)"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#CBD5E1', fontSize: 11 }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#64748B', fontSize: 11 }}
-                  />
-                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                  <Bar
-                    dataKey="count"
-                    name="Questions"
-                    radius={[4, 4, 0, 0]}
-                    barSize={36}
-                  >
-                    {correctVsIncorrect.map((item) => (
-                      <Cell key={item.label} fill={item.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </AnalyticsChartCard>
-
-        <AnalyticsChartCard
-          eyebrow="04 · Test Distribution"
-          title="Aptitude Category Distribution"
-        >
-          {!hasTests ? (
-            <AnalyticsEmptyChart message="No aptitude tests in this date window." />
-          ) : (
-            <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={categoryStats}
-                  margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    stroke="rgba(255,255,255,0.05)"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="shortLabel"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#CBD5E1', fontSize: 11 }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#64748B', fontSize: 11 }}
-                  />
-                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                  <Bar
-                    dataKey="testsCount"
-                    name="Tests Taken"
-                    fill="#3B82F6"
-                    radius={[4, 4, 0, 0]}
-                    barSize={26}
-                  />
-                </BarChart>
               </ResponsiveContainer>
             </div>
           )}

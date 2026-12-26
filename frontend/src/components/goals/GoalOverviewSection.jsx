@@ -1,4 +1,4 @@
-import { Database, Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw, Target } from 'lucide-react'
 
 export function GoalOverviewSection({
   overview,
@@ -13,8 +13,8 @@ export function GoalOverviewSection({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                <Database className="h-3 w-3" />
-                Live Sync · Flask + MySQL
+                <Target className="h-3 w-3 shrink-0" />
+                Goal Tracking · Consistent Growth
               </span>
             </div>
 
@@ -25,8 +25,9 @@ export function GoalOverviewSection({
               Goals &amp; Progress Tracker
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Set Daily, Weekly, and Monthly placement targets, log incremental
-              progress with audit history, and monitor deadlines in MySQL.
+              Set meaningful daily, weekly, and monthly placement goals, track
+              your progress, celebrate milestones, and stay on course towards
+              your career ambitions.
             </p>
           </div>
 

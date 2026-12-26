@@ -71,8 +71,13 @@ class BaseConfig:
         "goals": float(os.getenv("READINESS_WEIGHT_GOALS", "10.0")),
     }
 
-    AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").strip().lower()
+    # Google Gemini AI Configuration (backend-only; never exposed to frontend)
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "60"))
+
+    # Weekly Aptitude Challenge & Optional AI Generator
+    AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").strip().lower()
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
     AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
     AI_MODEL = os.getenv("AI_MODEL", "").strip()

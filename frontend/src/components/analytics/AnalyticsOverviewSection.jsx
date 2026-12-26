@@ -1,14 +1,4 @@
-import {
-  Award,
-  BrainCircuit,
-  Calendar,
-  Code2,
-  Database,
-  FolderGit2,
-  MessageSquareCode,
-  RefreshCw,
-  Target,
-} from 'lucide-react'
+import { Compass, Calendar, Award, BrainCircuit, Code2, FolderGit2, MessageSquareCode, RefreshCw, Target } from 'lucide-react'
 
 const TREND_PERIODS = [
   { id: 'weekly', label: 'Weekly Trends' },
@@ -22,7 +12,7 @@ export function AnalyticsOverviewSection({
   onTrendPeriodChange,
   onRefresh,
 }) {
-  const { overviewCards, provenance, readiness } = snapshot
+  const { overviewCards, readiness } = snapshot
   const readinessScore = Number(readiness?.placement_readiness_score ?? 0)
   const readinessLevel = readiness?.readiness_level || 'Getting Started'
 
@@ -33,9 +23,8 @@ export function AnalyticsOverviewSection({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                <Database className="h-3 w-3" />
-                Live Flask + MySQL Telemetry · {provenance.totalRecordsCount}{' '}
-                database records
+                <Compass className="h-3 w-3 shrink-0" />
+                Your Placement Journey · All In One Place
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3B82F6]/30 bg-[#2563EB]/15 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#93C5FD]">
                 Readiness: {readinessScore}/100 ({readinessLevel})
@@ -48,9 +37,11 @@ export function AnalyticsOverviewSection({
             >
               Placement Preparation Analytics
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Cross-module analytics aggregated directly from MySQL across DSA,
-              Projects, Technical Skills, Mock Interviews, Aptitude, and Goals.
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-400 sm:text-sm">
+              Get a complete overview of your preparation across DSA practice,
+              projects, technical skills, mock interviews, aptitude tests, and
+              placement goals. Identify your strengths and areas that need
+              improvement.
             </p>
           </div>
 
@@ -94,13 +85,12 @@ export function AnalyticsOverviewSection({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 font-mono text-[11px] text-slate-400">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-3 font-mono text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-[#60A5FA]" />
             Trend Window:{' '}
             {trendPeriod === 'monthly' ? 'Last 6 Months' : 'Last 8 Weeks'}
           </span>
-          <span>Calculated via /api/analytics/* endpoints</span>
         </div>
       </div>
 

@@ -29,7 +29,11 @@ function ChartCard({ eyebrow, title, children }) {
   )
 }
 
-export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
+export function InterviewAnalyticsSection({
+  analytics,
+  onSelectInterview,
+  showRecentInterviews = true,
+}) {
   const {
     overview,
     dimensionBreakdown,
@@ -305,58 +309,60 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
       )}
 
       {/* Recent Interviews */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
-              Recent Activity
-            </p>
-            <h3 className="mt-1 text-sm font-semibold text-white">
-              Recent Mock Interviews
-            </h3>
+      {showRecentInterviews && (
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
+                Recent Activity
+              </p>
+              <h3 className="mt-1 text-sm font-semibold text-white">
+                Recent Mock Interviews
+              </h3>
+            </div>
+            <span className="font-mono text-[10px] text-slate-400">
+              Latest {recentInterviews.length} rounds
+            </span>
           </div>
-          <span className="font-mono text-[10px] text-slate-400">
-            Latest {recentInterviews.length} rounds
-          </span>
-        </div>
 
-        {recentInterviews.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-6 text-center text-xs text-slate-500">
-            No mock interviews logged yet.
-          </div>
-        ) : (
-          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {recentInterviews.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectInterview(item)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080C15] px-4 py-3 text-left transition-colors hover:border-white/[0.16] focus:outline-none active:bg-[#080C15] select-none cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-white">
-                      {item.companyName}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                      {item.type}
-                    </p>
-                    <p className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 tabular-nums">
-                      <Calendar className="h-3 w-3" />
-                      {item.interviewDate}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right font-mono tabular-nums">
-                    <div className="text-xs font-semibold text-[#14B8A6]">
-                      {item.overallScore} / 10
+          {recentInterviews.length === 0 ? (
+            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-6 text-center text-xs text-slate-500">
+              No mock interviews logged yet.
+            </div>
+          ) : (
+            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {recentInterviews.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectInterview(item)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080C15] px-4 py-3 text-left transition-colors hover:border-white/[0.16] focus:outline-none active:bg-[#080C15] select-none cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {item.companyName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {item.type}
+                      </p>
+                      <p className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 tabular-nums">
+                        <Calendar className="h-3 w-3" />
+                        {item.interviewDate}
+                      </p>
                     </div>
-                    <div className="text-[10px] text-slate-400">Overall</div>
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="text-xs font-semibold text-[#14B8A6]">
+                        {item.overallScore} / 10
+                      </div>
+                      <div className="text-[10px] text-slate-400">Overall</div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   )
 }

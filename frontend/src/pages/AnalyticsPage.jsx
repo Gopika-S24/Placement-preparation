@@ -10,7 +10,7 @@ import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
 import { normalizeApiError } from '../services/api'
 import { getLiveAnalyticsBundle } from '../services/analyticsService'
 import { AnalyticsOverviewSection } from '../components/analytics/AnalyticsOverviewSection'
-import { AnalyticsInsightsSection } from '../components/analytics/AnalyticsInsightsSection'
+import { StudyPlanGeneratorSection } from '../components/analytics/StudyPlanGeneratorSection'
 import { DsaAnalyticsPanel } from '../components/analytics/DsaAnalyticsPanel'
 import { ProjectsAnalyticsPanel } from '../components/analytics/ProjectsAnalyticsPanel'
 import { SkillsAnalyticsPanel } from '../components/analytics/SkillsAnalyticsPanel'
@@ -60,7 +60,7 @@ export function AnalyticsPage() {
   return (
     <WorkspaceLayout
       title="Analytics"
-      subtitle="Cross-module telemetry, readiness scoring, and trends from Flask + MySQL"
+      subtitle="Monitor your placement preparation journey through progress insights, performance trends, and achievement statistics."
     >
       <div className="space-y-8">
         {loadError && (
@@ -152,35 +152,39 @@ export function AnalyticsPage() {
             )}
 
             {snapshot.provenance.totalRecordsCount === 0 ? (
-              <section className="rounded-2xl border border-dashed border-white/[0.12] bg-[#0B101C] p-10 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-[#080C15] text-[#60A5FA]">
-                  <BarChart3 className="h-5 w-5" />
-                </div>
-                <h2 className="mt-4 text-base font-semibold text-white">
-                  No preparation data recorded yet
-                </h2>
-                <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
-                  Start logging DSA problems, projects, skills, mock interviews,
-                  aptitude tests, or goals to populate cross-module analytics.
-                </p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                  <Link
-                    to="/dsa"
-                    className="rounded-md border border-white/[0.12] bg-[#080C15] px-4 py-2 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white"
-                  >
-                    Open DSA Tracker
-                  </Link>
-                  <Link
-                    to="/goals"
-                    className="rounded-md border border-white/[0.12] bg-[#080C15] px-4 py-2 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white"
-                  >
-                    Open Goals
-                  </Link>
-                </div>
-              </section>
+              <>
+                <section className="rounded-2xl border border-dashed border-white/[0.12] bg-[#0B101C] p-10 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-[#080C15] text-[#60A5FA]">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                  <h2 className="mt-4 text-base font-semibold text-white">
+                    No preparation data recorded yet
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+                    Start logging DSA problems, projects, skills, mock interviews,
+                    aptitude tests, or goals to populate cross-module analytics.
+                  </p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                    <Link
+                      to="/dsa"
+                      className="rounded-md border border-white/[0.12] bg-[#080C15] px-4 py-2 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white"
+                    >
+                      Open DSA Tracker
+                    </Link>
+                    <Link
+                      to="/goals"
+                      className="rounded-md border border-white/[0.12] bg-[#080C15] px-4 py-2 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white"
+                    >
+                      Open Goals
+                    </Link>
+                  </div>
+                </section>
+
+                <StudyPlanGeneratorSection />
+              </>
             ) : (
               <>
-                <AnalyticsInsightsSection insights={snapshot.insights} />
+                <StudyPlanGeneratorSection />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0B101C] px-4 py-3">
                   <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
@@ -238,6 +242,7 @@ export function AnalyticsPage() {
                   <InterviewAnalyticsSection
                     analytics={snapshot.interviews}
                     onSelectInterview={() => {}}
+                    showRecentInterviews={false}
                   />
                 )}
 

@@ -21,6 +21,9 @@ const TOOLTIP_STYLE = {
   color: '#F8FAFC',
 }
 
+const TOOLTIP_ITEM_STYLE = { color: '#F8FAFC' }
+const TOOLTIP_LABEL_STYLE = { color: '#94A3B8', marginBottom: '2px' }
+
 function ChartCard({ eyebrow, title, subtitle, children }) {
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
@@ -67,21 +70,16 @@ export function GoalAnalyticsSection({ analytics }) {
 
   return (
     <section aria-labelledby="goals-analytics-heading" className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#14B8A6]">
-            Goal Analytics
-          </p>
-          <h2
-            id="goals-analytics-heading"
-            className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl"
-          >
-            Distribution, Completion Progress &amp; Activity Trends
-          </h2>
-        </div>
-        <p className="font-mono text-[11px] text-slate-400">
-          Calculated live from MySQL goals &amp; progress history
+      <div>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#14B8A6]">
+          Goal Analytics
         </p>
+        <h2
+          id="goals-analytics-heading"
+          className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl"
+        >
+          Distribution, Completion Progress &amp; Activity Trends
+        </h2>
       </div>
 
       {/* Completion Progress & Deadline Horizon Summary */}
@@ -248,10 +246,12 @@ export function GoalAnalyticsSection({ analytics }) {
                   <BarChart
                     data={typeDistribution}
                     margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                    style={{ backgroundColor: 'transparent' }}
                   >
                     <CartesianGrid
                       stroke="rgba(255,255,255,0.05)"
                       vertical={false}
+                      fill="none"
                     />
                     <XAxis
                       dataKey="type"
@@ -265,13 +265,20 @@ export function GoalAnalyticsSection({ analytics }) {
                       tickLine={false}
                       tick={{ fill: '#64748B', fontSize: 11 }}
                     />
-                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Tooltip
+                      cursor={false}
+                      contentStyle={TOOLTIP_STYLE}
+                      itemStyle={TOOLTIP_ITEM_STYLE}
+                      labelStyle={TOOLTIP_LABEL_STYLE}
+                    />
                     <Bar
                       dataKey="count"
                       name="Total Goals"
                       fill="#2563EB"
                       radius={[4, 4, 0, 0]}
                       barSize={28}
+                      activeBar={false}
+                      background={false}
                     />
                     <Bar
                       dataKey="completed"
@@ -279,6 +286,8 @@ export function GoalAnalyticsSection({ analytics }) {
                       fill="#14B8A6"
                       radius={[4, 4, 0, 0]}
                       barSize={28}
+                      activeBar={false}
+                      background={false}
                     />
                   </BarChart>
                 </ResponsiveContainer>
