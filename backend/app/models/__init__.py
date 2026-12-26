@@ -13,6 +13,7 @@ from app.models.project import PROJECT_STATUSES, Project, project_skills
 from app.models.revoked_token import RevokedToken
 from app.models.student import Student
 from app.models.student_profile import StudentProfile
+from app.models.study_plan import STUDY_PLAN_DURATIONS, StudyPlan
 from app.models.technical_skill import (
     PROFICIENCY_LEVELS,
     SKILL_CATEGORIES,
@@ -43,4 +44,6 @@ __all__ = [
     "TechnicalSkill",
     "SKILL_CATEGORIES",
     "PROFICIENCY_LEVELS",
+    "StudyPlan",
+    "STUDY_PLAN_DURATIONS",
 ]

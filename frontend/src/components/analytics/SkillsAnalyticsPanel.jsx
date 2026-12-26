@@ -44,11 +44,6 @@ export function SkillsAnalyticsPanel({ skills, provenance }) {
           >
             Self-Reported Skill Coverage
           </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Proficiency tiers reflect student self-assessments stored in the
-            Skills module, not independently verified exam scores. Date filters
-            do not apply because skill records do not track practice history.
-          </p>
         </div>
 
         <Link
@@ -61,7 +56,7 @@ export function SkillsAnalyticsPanel({ skills, provenance }) {
       </div>
 
       {/* Metrics Strip */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
           <p className="font-mono text-[10px] uppercase text-slate-500">
             Total Skills
@@ -94,157 +89,98 @@ export function SkillsAnalyticsPanel({ skills, provenance }) {
             {overview.advanced}
           </p>
         </div>
-        <div className="col-span-2 rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5 sm:col-span-1">
-          <p className="font-mono text-[10px] uppercase text-slate-500">
-            Categories Active
-          </p>
-          <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
-            {overview.categoriesCovered} / 6
-          </p>
-        </div>
       </div>
 
-      {/* 3 Charts */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-4">
-          <AnalyticsChartCard
-            eyebrow="01 · Self-Reported Tiers"
-            title="Skill Proficiency Distribution"
-          >
-            {!hasSkills ? (
-              <AnalyticsEmptyChart message="No skills recorded yet." />
-            ) : (
-              <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={proficiencyDistribution}
-                    margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+      {/* 2 Charts */}
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <AnalyticsChartCard
+          eyebrow="01 · Self-Reported Tiers"
+          title="Skill Proficiency Distribution"
+        >
+          {!hasSkills ? (
+            <AnalyticsEmptyChart message="No skills recorded yet." />
+          ) : (
+            <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={proficiencyDistribution}
+                  margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    stroke="rgba(255,255,255,0.05)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="level"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#CBD5E1', fontSize: 11 }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#64748B', fontSize: 11 }}
+                  />
+                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
+                  <Bar
+                    dataKey="count"
+                    name="Skills"
+                    radius={[4, 4, 0, 0]}
+                    barSize={30}
                   >
-                    <CartesianGrid
-                      stroke="rgba(255,255,255,0.05)"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="level"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#CBD5E1', fontSize: 11 }}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#64748B', fontSize: 11 }}
-                    />
-                    <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                    <Bar
-                      dataKey="count"
-                      name="Skills"
-                      radius={[4, 4, 0, 0]}
-                      barSize={30}
-                    >
-                      {proficiencyDistribution.map((entry) => (
-                        <Cell key={entry.level} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </AnalyticsChartCard>
-        </div>
+                    {proficiencyDistribution.map((entry) => (
+                      <Cell key={entry.level} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </AnalyticsChartCard>
 
-        <div className="lg:col-span-4">
-          <AnalyticsChartCard
-            eyebrow="02 · Domain Count"
-            title="Category-wise Skill Distribution"
-          >
-            {!hasSkills ? (
-              <AnalyticsEmptyChart message="No skills recorded yet." />
-            ) : (
-              <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={categoryDistribution}
-                    margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      stroke="rgba(255,255,255,0.05)"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="shortLabel"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#CBD5E1', fontSize: 10 }}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#64748B', fontSize: 11 }}
-                    />
-                    <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                    <Bar
-                      dataKey="total"
-                      name="Skills"
-                      fill="#3B82F6"
-                      radius={[4, 4, 0, 0]}
-                      barSize={22}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </AnalyticsChartCard>
-        </div>
-
-        <div className="lg:col-span-4">
-          <AnalyticsChartCard
-            eyebrow="03 · Stacked Breakdown"
-            title="Proficiency Comparison by Category"
-          >
-            {!hasSkills ? (
-              <AnalyticsEmptyChart message="No skills recorded yet." />
-            ) : (
-              <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={categoryDistribution}
-                    margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      stroke="rgba(255,255,255,0.05)"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="shortLabel"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#CBD5E1', fontSize: 10 }}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#64748B', fontSize: 11 }}
-                    />
-                    <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                    <Bar dataKey="Advanced" stackId="s" fill="#14B8A6" barSize={20} />
-                    <Bar dataKey="Intermediate" stackId="s" fill="#3B82F6" barSize={20} />
-                    <Bar
-                      dataKey="Beginner"
-                      stackId="s"
-                      fill="#64748B"
-                      radius={[4, 4, 0, 0]}
-                      barSize={20}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </AnalyticsChartCard>
-        </div>
+        <AnalyticsChartCard
+          eyebrow="02 · Domain Count"
+          title="Category-wise Skill Distribution"
+        >
+          {!hasSkills ? (
+            <AnalyticsEmptyChart message="No skills recorded yet." />
+          ) : (
+            <div className="h-56 w-full rounded-xl border border-white/[0.06] bg-[#070B13] p-3">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={categoryDistribution}
+                  margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    stroke="rgba(255,255,255,0.05)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="shortLabel"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#CBD5E1', fontSize: 10 }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#64748B', fontSize: 11 }}
+                  />
+                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
+                  <Bar
+                    dataKey="total"
+                    name="Skills"
+                    fill="#3B82F6"
+                    radius={[4, 4, 0, 0]}
+                    barSize={26}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </AnalyticsChartCard>
       </div>
     </section>
   )

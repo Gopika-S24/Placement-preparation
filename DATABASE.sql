@@ -400,3 +400,32 @@ CREATE TABLE IF NOT EXISTS dsa_weekly_targets (
     CONSTRAINT chk_dsa_weekly_target_dates
         CHECK (week_end_date > week_start_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- 13. study_plans: AI-generated personalized study plans & activity progress
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS study_plans (
+    plan_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    student_id BIGINT UNSIGNED NOT NULL,
+    duration_type ENUM('weekly', 'monthly') NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    summary TEXT NOT NULL,
+    model_name VARCHAR(100) NOT NULL,
+    plan_data JSON NOT NULL,
+    completed_activities JSON NOT NULL,
+    total_activities INT UNSIGNED NOT NULL DEFAULT 0,
+    completed_count INT UNSIGNED NOT NULL DEFAULT 0,
+    completion_percentage DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    weak_areas JSON NULL,
+    recommendations JSON NULL,
+    student_snapshot JSON NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (plan_id),
+    INDEX idx_study_plans_student_id (student_id),
+    INDEX idx_study_plans_student_created (student_id, created_at),
+    CONSTRAINT fk_study_plans_student
+        FOREIGN KEY (student_id) REFERENCES students (student_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

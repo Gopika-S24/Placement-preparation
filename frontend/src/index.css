@@ -57,6 +57,10 @@
   fill: transparent !important;
 }
 
+.recharts-cartesian-grid-bg {
+  fill: transparent !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

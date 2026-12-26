@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, CheckCircle2, Code2, ExternalLink } from 'lucide-react'
+import { ArrowUpRight, Code2 } from 'lucide-react'
 import {
   Area,
   AreaChart,
@@ -8,6 +8,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -37,7 +38,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
     topicDistribution,
     weeklyActivity,
     monthlyActivity,
-    recentlySolved,
   } = dsa
 
   const solvedDifficultyData = difficultyDistribution.filter((d) => d.solved > 0)
@@ -90,9 +90,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
           <p className="mt-1.5 text-xl font-semibold text-[#14B8A6] tabular-nums">
             {overview.solved}
           </p>
-          <p className="mt-0.5 font-mono text-[10px] text-slate-400 tabular-nums">
-            of {overview.total} tracked
-          </p>
         </div>
 
         <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
@@ -101,9 +98,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
           </p>
           <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
             {overview.easySolved}
-          </p>
-          <p className="mt-0.5 font-mono text-[10px] text-[#14B8A6] tabular-nums">
-            of {overview.easyTotal} Easy
           </p>
         </div>
 
@@ -114,9 +108,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
           <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
             {overview.mediumSolved}
           </p>
-          <p className="mt-0.5 font-mono text-[10px] text-[#60A5FA] tabular-nums">
-            of {overview.mediumTotal} Medium
-          </p>
         </div>
 
         <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
@@ -126,9 +117,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
           <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
             {overview.hardSolved}
           </p>
-          <p className="mt-0.5 font-mono text-[10px] text-violet-400 tabular-nums">
-            of {overview.hardTotal} Hard
-          </p>
         </div>
 
         <div className="col-span-2 rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5 sm:col-span-1">
@@ -137,9 +125,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
           </p>
           <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
             {overview.currentStreak}d
-          </p>
-          <p className="mt-0.5 font-mono text-[10px] text-slate-400 tabular-nums">
-            {overview.solvedThisWeek} solved last 7d
           </p>
         </div>
       </div>
@@ -223,11 +208,12 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
                   <BarChart
                     data={topicDistribution.slice(0, 8)}
                     layout="vertical"
-                    margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+                    margin={{ top: 4, right: 60, left: 8, bottom: 4 }}
                   >
                     <CartesianGrid
                       stroke="rgba(255,255,255,0.05)"
                       horizontal={false}
+                      fill="none"
                     />
                     <XAxis
                       type="number"
@@ -244,21 +230,28 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
                       tickLine={false}
                       tick={{ fill: '#CBD5E1', fontSize: 11 }}
                     />
-                    <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
-                    <Bar
-                      dataKey="total"
-                      name="Tracked"
-                      fill="#1E3A8A"
-                      radius={[0, 4, 4, 0]}
-                      barSize={11}
+                    <Tooltip
+                      cursor={false}
+                      contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#F8FAFC' }}
+                      labelStyle={{ color: '#94A3B8', marginBottom: '2px' }}
+                      formatter={(value) => [`${value} solved`, 'Solved']}
                     />
                     <Bar
                       dataKey="solved"
                       name="Solved"
                       fill="#14B8A6"
                       radius={[0, 4, 4, 0]}
-                      barSize={11}
-                    />
+                      barSize={16}
+                      activeBar={false}
+                    >
+                      <LabelList
+                        dataKey="solved"
+                        position="right"
+                        formatter={(value) => `${value} solved`}
+                        style={{ fill: '#CBD5E1', fontSize: 11 }}
+                      />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -393,81 +386,6 @@ export function DsaAnalyticsPanel({ dsa, provenance }) {
               </div>
             )}
           </AnalyticsChartCard>
-        </div>
-      </div>
-
-      {/* Topic Progress & Recently Solved */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-12">
-        <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-4 sm:p-5 lg:col-span-6">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
-            Topic-wise Progress
-          </p>
-          {topicDistribution.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">
-              No topic progress available in this date range.
-            </p>
-          ) : (
-            <div className="mt-3 max-h-52 space-y-2.5 overflow-y-auto pr-1">
-              {topicDistribution.map((t) => (
-                <div key={t.topic}>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-200">{t.topic}</span>
-                    <span className="font-mono text-[11px] text-[#14B8A6] tabular-nums">
-                      {t.solved}/{t.total} ({t.progress}%)
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#14B8A6]"
-                      style={{ width: `${t.progress}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-4 sm:p-5 lg:col-span-6">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-            Recently Solved Problems
-          </p>
-          {recentlySolved.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">
-              No solved DSA problems recorded in this date window.
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-2">
-              {recentlySolved.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0B101C] px-3 py-2 text-xs"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#14B8A6]" />
-                    <span className="truncate font-medium text-white">
-                      {p.title}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-slate-400 tabular-nums">
-                    <span>{p.difficulty}</span>
-                    <span>{p.solvingDate || '—'}</span>
-                    {p.url && (
-                      <a
-                        href={p.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${p.title}`}
-                        className="text-slate-400 hover:text-[#60A5FA]"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </div>
     </section>

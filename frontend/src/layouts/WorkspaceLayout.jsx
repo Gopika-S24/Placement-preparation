@@ -21,14 +21,13 @@ import { BrandMark } from '../components/Navbar'
 import { useAuth } from '../context/useAuth'
 
 const WORKSPACE_NAV_ITEMS = [
-  { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+  { label: 'Dashboard & Analytics', to: '/analytics', icon: BarChart3 },
   { label: 'DSA Tracker', to: '/dsa', icon: Code2 },
   { label: 'Projects', to: '/projects', icon: FolderGit2 },
   { label: 'Skills', to: '/skills', icon: Award },
   { label: 'Mock Interviews', to: '/interviews', icon: MessageSquareCode },
   { label: 'Aptitude', to: '/aptitude', icon: BrainCircuit },
   { label: 'Goals', to: '/goals', icon: Target },
-  { label: 'Analytics', to: '/analytics', icon: BarChart3 },
   { label: 'My Profile', to: '/profile', icon: UserCircle2 },
 ]
 
