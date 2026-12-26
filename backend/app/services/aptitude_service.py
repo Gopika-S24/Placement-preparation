@@ -4,6 +4,7 @@ import math
 
 from app.extensions import db
 from app.models.aptitude_test import APTITUDE_CATEGORIES, AptitudeTest
+from app.models.weekly_aptitude import WeeklyAptitudeAttempt
 from app.services.auth_service import ServiceError
 from app.services.dsa_service import _ensure_active_student
 
@@ -161,8 +162,21 @@ def get_aptitude_analytics(student_id: int) -> dict:
         .order_by(AptitudeTest.test_date.asc(), AptitudeTest.test_id.asc())
         .all()
     )
+    weekly_attempts = (
+        WeeklyAptitudeAttempt.query.filter(
+            WeeklyAptitudeAttempt.student_id == student_id,
+            WeeklyAptitudeAttempt.status.in_(("submitted", "timed_out")),
+        )
+        .order_by(
+            WeeklyAptitudeAttempt.submitted_at.asc(),
+            WeeklyAptitudeAttempt.attempt_id.asc(),
+        )
+        .all()
+    )
 
-    total_tests = len(tests)
+    manual_total_tests = len(tests)
+    weekly_total_challenges = len(weekly_attempts)
+    total_tests = manual_total_tests + weekly_total_challenges
     category_performance = {
         cat: _build_empty_category_perf() for cat in APTITUDE_CATEGORIES
     }
@@ -175,6 +189,13 @@ def get_aptitude_analytics(student_id: int) -> dict:
     total_score = 0.0
     highest_score = 0.0
     total_time = 0
+
+    manual_attempted = 0
+    manual_correct = 0
+    weekly_attempted = 0
+    weekly_correct = 0
+    weekly_score_sum = 0.0
+    weekly_highest_score = 0.0
 
     weekly_buckets: dict[date, dict[str, int]] = defaultdict(
         lambda: {"tests_count": 0, "attempted": 0, "correct": 0}
@@ -191,6 +212,8 @@ def get_aptitude_analytics(student_id: int) -> dict:
         score_val = float(test.score)
         time_val = int(test.time_taken)
 
+        manual_attempted += q_attempted
+        manual_correct += q_correct
         total_questions += q_total
         total_attempted += q_attempted
         total_correct += q_correct
@@ -219,6 +242,66 @@ def get_aptitude_analytics(student_id: int) -> dict:
         monthly_buckets[mo_key]["tests_count"] += 1
         monthly_buckets[mo_key]["attempted"] += q_attempted
         monthly_buckets[mo_key]["correct"] += q_correct
+
+    # Integration rule: completed weekly challenges contribute per-category accuracy,
+    # overall accuracy, and practice activity without duplicating rows in aptitude_tests.
+    for attempt in weekly_attempts:
+        w_total = int(attempt.total_questions or 0)
+        w_correct = int(attempt.correct_answers or 0)
+        w_incorrect = int(attempt.incorrect_answers or 0)
+        w_attempted = w_correct + w_incorrect
+        w_score = float(attempt.score or 0.0)
+        w_time_mins = max(1, round(int(attempt.time_taken_seconds or 0) / 60)) if w_total > 0 else 0
+
+        weekly_attempted += w_attempted
+        weekly_correct += w_correct
+        weekly_score_sum += w_score
+        if w_score > weekly_highest_score:
+            weekly_highest_score = w_score
+
+        total_questions += w_total
+        total_attempted += w_attempted
+        total_correct += w_correct
+        total_incorrect += w_incorrect
+        total_score += w_score
+        total_time += w_time_mins
+        if w_score > highest_score:
+            highest_score = w_score
+
+        for cat_item in attempt.category_breakdown or []:
+            cat_name = cat_item.get("category")
+            if cat_name not in category_performance:
+                continue
+            cat_entry = category_performance[cat_name]
+            c_total = int(cat_item.get("total", 0))
+            c_correct = int(cat_item.get("correct", 0))
+            c_incorrect = int(cat_item.get("incorrect", 0))
+            c_attempted = c_correct + c_incorrect
+            c_score = float(cat_item.get("score", 0.0))
+
+            cat_entry["tests_count"] += 1
+            cat_entry["total_questions"] += c_total
+            cat_entry["total_questions_attempted"] += c_attempted
+            cat_entry["total_correct"] += c_correct
+            cat_entry["total_incorrect"] += c_incorrect
+            cat_score_sums[cat_name] += c_score
+            if c_score > cat_entry["highest_score"]:
+                cat_entry["highest_score"] = round(c_score, 2)
+
+        attempt_date = (
+            attempt.submitted_at.date()
+            if attempt.submitted_at
+            else attempt.started_at.date()
+        )
+        wk_start = attempt_date - timedelta(days=attempt_date.weekday())
+        weekly_buckets[wk_start]["tests_count"] += 1
+        weekly_buckets[wk_start]["attempted"] += w_attempted
+        weekly_buckets[wk_start]["correct"] += w_correct
+
+        mo_key = attempt_date.strftime("%Y-%m")
+        monthly_buckets[mo_key]["tests_count"] += 1
+        monthly_buckets[mo_key]["attempted"] += w_attempted
+        monthly_buckets[mo_key]["correct"] += w_correct
 
     by_category = []
     for cat in APTITUDE_CATEGORIES:
@@ -323,6 +406,22 @@ def get_aptitude_analytics(student_id: int) -> dict:
             "low_accuracy_categories": [],
         }
 
+    manual_acc = (
+        round((manual_correct / manual_attempted) * 100.0, 2)
+        if manual_attempted > 0
+        else 0.0
+    )
+    weekly_acc = (
+        round((weekly_correct / weekly_attempted) * 100.0, 2)
+        if weekly_attempted > 0
+        else 0.0
+    )
+    weekly_avg_score = (
+        round(weekly_score_sum / weekly_total_challenges, 2)
+        if weekly_total_challenges > 0
+        else 0.0
+    )
+
     return {
         "total_tests": total_tests,
         "total_questions": total_questions,
@@ -340,4 +439,25 @@ def get_aptitude_analytics(student_id: int) -> dict:
         "monthly_activity": monthly_activity,
         "recent_tests": recent_tests,
         "areas_requiring_improvement": areas_requiring_improvement,
+        "source_breakdown": {
+            "manual_tests": {
+                "count": manual_total_tests,
+                "questions_attempted": manual_attempted,
+                "correct_answers": manual_correct,
+                "accuracy_percentage": manual_acc,
+            },
+            "weekly_challenges": {
+                "count": weekly_total_challenges,
+                "questions_attempted": weekly_attempted,
+                "correct_answers": weekly_correct,
+                "accuracy_percentage": weekly_acc,
+                "average_score": weekly_avg_score,
+                "highest_score": round(weekly_highest_score, 2),
+            },
+            "integration_rule": (
+                "Completed weekly challenges contribute question-level accuracy, "
+                "category accuracy, and practice cadence to combined analytics "
+                "while remaining tracked separately from manually logged tests."
+            ),
+        },
     }

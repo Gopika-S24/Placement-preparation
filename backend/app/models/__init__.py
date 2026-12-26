@@ -18,6 +18,16 @@ from app.models.technical_skill import (
     SKILL_CATEGORIES,
     TechnicalSkill,
 )
+from app.models.weekly_aptitude import (
+    ATTEMPT_STATUSES,
+    CHALLENGE_DIFFICULTIES,
+    CHALLENGE_OPTION_KEYS,
+    CHALLENGE_STATUSES,
+    WeeklyAptitudeAnswer,
+    WeeklyAptitudeAttempt,
+    WeeklyAptitudeChallenge,
+    WeeklyAptitudeQuestion,
+)
 
 __all__ = [
     "Student",
@@ -25,6 +35,14 @@ __all__ = [
     "RevokedToken",
     "AptitudeTest",
     "APTITUDE_CATEGORIES",
+    "WeeklyAptitudeChallenge",
+    "WeeklyAptitudeQuestion",
+    "WeeklyAptitudeAttempt",
+    "WeeklyAptitudeAnswer",
+    "CHALLENGE_DIFFICULTIES",
+    "CHALLENGE_OPTION_KEYS",
+    "ATTEMPT_STATUSES",
+    "CHALLENGE_STATUSES",
     "DSAProblem",
     "DSAWeeklyTarget",
     "DSA_PLATFORMS",

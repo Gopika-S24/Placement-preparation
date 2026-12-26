@@ -38,7 +38,7 @@ Placement-preparation/
 │   │   ├── services/             # Domain logic, ownership checks & analytics
 │   │   └── utils/                # Validators & standardized JSON error handlers
 │   ├── migrations/
-│   ├── tests/                    # Pytest test suite (39 tests)
+│   ├── tests/                    # Pytest test suite (48 tests)
 │   ├── .env.example
 │   ├── requirements.txt
 │   ├── run.py
@@ -60,7 +60,7 @@ Placement-preparation/
 2. **DSA Problem Tracker (`/api/dsa*`):** Full CRUD, search, multi-facet filtering, sorting, server-side pagination, and live DSA analytics (difficulty split, platform breakdown, topic progress, weekly/monthly solving activity).
 3. **Projects & Technical Skills (`/api/projects*`, `/api/skills*`):** Engineering portfolio management with stack tags, GitHub/live links, date validation, and categorized skill proficiency tracking (`Beginner`..`Expert`).
 4. **Mock Interview Tracker (`/api/interviews*`):** Company interviews with 4-rubric scoring (`0..10`), server-calculated `overall_score`, feedback/improvement notes, and live trend/company analytics.
-5. **Aptitude Tracker (`/api/aptitude*`):** Practice session tracking across Quantitative, Logical, Verbal, and Data Interpretation with question total validation, server-calculated `accuracy_percentage`, and improvement diagnostics.
+5. **Aptitude Tracker & Weekly Aptitude Challenge (`/api/aptitude*`, `/api/weekly-challenge*`):** Practice session tracking across Quantitative, Logical, Verbal, and Data Interpretation with question total validation, server-calculated `accuracy_percentage`, improvement diagnostics, plus a shared weekly 20-question timed Weekly Aptitude Challenge (100 marks, 30 minutes, Monday APScheduler + curated fallback bank, auto-save, review explanations, and weekly score trend).
 6. **Goals & Progress Tracking (`/api/goals*`):** Daily/Weekly/Monthly targets, incremental progress updates (`POST /api/goals/{id}/progress`) backed by `goal_progress_history`, deadline alerts, and automatic status updates.
 7. **Dashboard & Cross-Module Analytics (`/api/dashboard`, `/api/analytics/*`):** Live Placement Readiness Score (`0..100` weighted across DSA 30%, Projects 20%, Skills 15%, Mock Interviews 15%, Aptitude 10%, Goals 10%), trends, and actionable recommendations.
 
@@ -76,6 +76,8 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 flask --app run check-db
+flask --app run ensure-tables
+flask --app run generate-weekly-challenge
 python run.py
 ```
 

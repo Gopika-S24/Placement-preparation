@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 import importlib
 import os
 
@@ -14,6 +15,8 @@ from app.extensions import (
     verify_database_connection,
 )
 from app.routes import register_blueprints
+from app.services.weekly_challenge_service import ensure_challenge_for_week
+from app.services.weekly_scheduler import init_weekly_challenge_scheduler
 from app.utils.error_handlers import register_error_handlers
 
 
@@ -54,6 +57,7 @@ def create_app(config_name: str | None = None) -> Flask:
     register_error_handlers(flask_app)
     register_blueprints(flask_app)
     _register_cli_commands(flask_app)
+    init_weekly_challenge_scheduler(flask_app)
 
     return flask_app
 
@@ -76,3 +80,15 @@ def _register_cli_commands(app: Flask) -> None:
         """Safely create any missing database tables without dropping existing data."""
         db.create_all()
         click.echo("Database tables verified and missing tables created safely.")
+
+    @app.cli.command("generate-weekly-challenge")
+    @click.option("--next-week", is_flag=True, help="Generate next Monday's weekly challenge.")
+    def generate_weekly_challenge_command(next_week: bool):
+        """Generate the shared Weekly Aptitude Challenge for the current or next week."""
+        ref_date = date.today() + timedelta(days=7) if next_week else date.today()
+        challenge, created = ensure_challenge_for_week(ref_date)
+        action = "Created" if created else "Already published"
+        click.echo(
+            f"{action}: {challenge.week_key} ({challenge.week_start_date} to {challenge.week_end_date}) "
+            f"[{challenge.total_questions} questions, mode={challenge.generation_mode}]"
+        )

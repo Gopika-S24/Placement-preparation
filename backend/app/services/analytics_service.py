@@ -16,6 +16,7 @@ from app.models.technical_skill import (
     PROFICIENCY_LEVELS,
     TechnicalSkill,
 )
+from app.models.weekly_aptitude import WeeklyAptitudeAttempt
 from app.services.aptitude_service import get_aptitude_analytics
 from app.services.auth_service import ServiceError
 from app.services.dsa_service import get_dsa_analytics
@@ -226,27 +227,39 @@ def _aggregate_core_metrics(student_id: int) -> dict:
         round(float(int_row[1]), 2) if interviews_total > 0 and int_row[1] is not None else 0.0
     )
 
-    # 5. Aptitude Tests aggregates
+    # 5. Aptitude Tests + completed Weekly Challenges aggregates (without double-counting)
     apt_row = (
         db.session.query(
             func.count(AptitudeTest.test_id),
             func.coalesce(func.sum(AptitudeTest.correct_answers), 0),
             func.coalesce(func.sum(AptitudeTest.incorrect_answers), 0),
-            func.avg(AptitudeTest.score),
+            func.coalesce(func.sum(AptitudeTest.score), 0),
         )
         .filter(AptitudeTest.student_id == student_id)
         .one()
     )
-    apt_total = int(apt_row[0] or 0)
-    apt_correct = int(apt_row[1] or 0)
-    apt_incorrect = int(apt_row[2] or 0)
+    wac_row = (
+        db.session.query(
+            func.count(WeeklyAptitudeAttempt.attempt_id),
+            func.coalesce(func.sum(WeeklyAptitudeAttempt.correct_answers), 0),
+            func.coalesce(func.sum(WeeklyAptitudeAttempt.incorrect_answers), 0),
+            func.coalesce(func.sum(WeeklyAptitudeAttempt.score), 0),
+        )
+        .filter(
+            WeeklyAptitudeAttempt.student_id == student_id,
+            WeeklyAptitudeAttempt.status.in_(("submitted", "timed_out")),
+        )
+        .one()
+    )
+    apt_total = int(apt_row[0] or 0) + int(wac_row[0] or 0)
+    apt_correct = int(apt_row[1] or 0) + int(wac_row[1] or 0)
+    apt_incorrect = int(apt_row[2] or 0) + int(wac_row[2] or 0)
+    apt_score_sum = float(apt_row[3] or 0.0) + float(wac_row[3] or 0.0)
     apt_attempted = apt_correct + apt_incorrect
     apt_accuracy = (
         round((apt_correct / apt_attempted) * 100.0, 2) if apt_attempted > 0 else 0.0
     )
-    apt_avg_score = (
-        round(float(apt_row[3]), 2) if apt_total > 0 and apt_row[3] is not None else 0.0
-    )
+    apt_avg_score = round(apt_score_sum / apt_total, 2) if apt_total > 0 else 0.0
 
     # 6. Goals aggregates
     today = date.today()
@@ -688,6 +701,25 @@ def get_analytics_trends(student_id: int, period: str, limit: int) -> dict:
         .all()
     ):
         bk = _bucket_key_for_date(t_date, period)
+        apt_buckets[bk]["tests_count"] += 1
+        apt_buckets[bk]["correct"] += int(correct or 0)
+        apt_buckets[bk]["attempted"] += int(correct or 0) + int(incorrect or 0)
+
+    for sub_at, start_at, correct, incorrect in (
+        db.session.query(
+            WeeklyAptitudeAttempt.submitted_at,
+            WeeklyAptitudeAttempt.started_at,
+            WeeklyAptitudeAttempt.correct_answers,
+            WeeklyAptitudeAttempt.incorrect_answers,
+        )
+        .filter(
+            WeeklyAptitudeAttempt.student_id == student_id,
+            WeeklyAptitudeAttempt.status.in_(("submitted", "timed_out")),
+        )
+        .all()
+    ):
+        ref_dt = (sub_at or start_at).date()
+        bk = _bucket_key_for_date(ref_dt, period)
         apt_buckets[bk]["tests_count"] += 1
         apt_buckets[bk]["correct"] += int(correct or 0)
         apt_buckets[bk]["attempted"] += int(correct or 0) + int(incorrect or 0)

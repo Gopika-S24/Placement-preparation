@@ -71,6 +71,15 @@ class BaseConfig:
         "goals": float(os.getenv("READINESS_WEIGHT_GOALS", "10.0")),
     }
 
+    AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").strip().lower()
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+    AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+    AI_MODEL = os.getenv("AI_MODEL", "").strip()
+    ENABLE_WEEKLY_CHALLENGE_SCHEDULER = (
+        os.getenv("ENABLE_WEEKLY_CHALLENGE_SCHEDULER", "true").strip().lower() == "true"
+    )
+
 
 class DevelopmentConfig(BaseConfig):
     """Development environment configuration."""

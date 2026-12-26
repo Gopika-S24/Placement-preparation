@@ -400,3 +400,115 @@ CREATE TABLE IF NOT EXISTS dsa_weekly_targets (
     CONSTRAINT chk_dsa_weekly_target_dates
         CHECK (week_end_date > week_start_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Weekly AI-Generated Aptitude Challenge Tables
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS weekly_aptitude_challenges (
+    challenge_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    week_key VARCHAR(16) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    week_start_date DATE NOT NULL,
+    week_end_date DATE NOT NULL,
+    total_questions INT UNSIGNED NOT NULL DEFAULT 20,
+    marks_per_question INT UNSIGNED NOT NULL DEFAULT 5,
+    total_marks INT UNSIGNED NOT NULL DEFAULT 100,
+    time_limit_minutes INT UNSIGNED NOT NULL DEFAULT 30,
+    categories JSON NOT NULL,
+    generation_mode VARCHAR(50) NOT NULL DEFAULT 'curated_bank',
+    ai_provider VARCHAR(50) NULL,
+    status ENUM('published', 'draft') NOT NULL DEFAULT 'published',
+    published_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (challenge_id),
+    UNIQUE KEY uq_wac_week_key (week_key),
+    INDEX idx_wac_dates (week_start_date, week_end_date),
+    CONSTRAINT chk_wac_dates CHECK (week_end_date > week_start_date),
+    CONSTRAINT chk_wac_total_questions CHECK (total_questions > 0),
+    CONSTRAINT chk_wac_total_marks CHECK (total_marks > 0),
+    CONSTRAINT chk_wac_time_limit CHECK (time_limit_minutes > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS weekly_aptitude_questions (
+    question_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    challenge_id BIGINT UNSIGNED NOT NULL,
+    question_order INT UNSIGNED NOT NULL,
+    category ENUM('Quantitative Aptitude', 'Logical Reasoning', 'Verbal Ability', 'Data Interpretation') NOT NULL,
+    difficulty ENUM('Easy', 'Medium', 'Hard') NOT NULL,
+    question_text TEXT NOT NULL,
+    question_hash VARCHAR(64) NOT NULL,
+    option_a VARCHAR(500) NOT NULL,
+    option_b VARCHAR(500) NOT NULL,
+    option_c VARCHAR(500) NOT NULL,
+    option_d VARCHAR(500) NOT NULL,
+    correct_option ENUM('A', 'B', 'C', 'D') NOT NULL,
+    explanation TEXT NOT NULL,
+    marks INT UNSIGNED NOT NULL DEFAULT 5,
+    source_name VARCHAR(160) NOT NULL DEFAULT 'Original Placement Aptitude Bank',
+    source_url VARCHAR(500) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (question_id),
+    UNIQUE KEY uq_waq_challenge_order (challenge_id, question_order),
+    INDEX idx_waq_challenge_id (challenge_id),
+    INDEX idx_waq_question_hash (question_hash),
+    CONSTRAINT fk_waq_challenge
+        FOREIGN KEY (challenge_id) REFERENCES weekly_aptitude_challenges (challenge_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS weekly_aptitude_attempts (
+    attempt_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    challenge_id BIGINT UNSIGNED NOT NULL,
+    student_id BIGINT UNSIGNED NOT NULL,
+    status ENUM('in_progress', 'submitted', 'timed_out') NOT NULL DEFAULT 'in_progress',
+    started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,
+    submitted_at DATETIME NULL,
+    time_taken_seconds INT UNSIGNED NOT NULL DEFAULT 0,
+    total_questions INT UNSIGNED NOT NULL DEFAULT 20,
+    correct_answers INT UNSIGNED NOT NULL DEFAULT 0,
+    incorrect_answers INT UNSIGNED NOT NULL DEFAULT 0,
+    unattempted_questions INT UNSIGNED NOT NULL DEFAULT 0,
+    score DECIMAL(6, 2) NOT NULL DEFAULT 0.00,
+    max_score DECIMAL(6, 2) NOT NULL DEFAULT 100.00,
+    accuracy_percentage DECIMAL(5, 2) NOT NULL DEFAULT 0.00,
+    category_breakdown JSON NULL,
+    difficulty_breakdown JSON NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (attempt_id),
+    UNIQUE KEY uq_waa_challenge_student (challenge_id, student_id),
+    INDEX idx_waa_challenge_id (challenge_id),
+    INDEX idx_waa_student_id (student_id),
+    CONSTRAINT fk_waa_challenge
+        FOREIGN KEY (challenge_id) REFERENCES weekly_aptitude_challenges (challenge_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_waa_student
+        FOREIGN KEY (student_id) REFERENCES students (student_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS weekly_aptitude_answers (
+    answer_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    attempt_id BIGINT UNSIGNED NOT NULL,
+    question_id BIGINT UNSIGNED NOT NULL,
+    selected_option ENUM('A', 'B', 'C', 'D') NULL,
+    marked_for_review BOOLEAN NOT NULL DEFAULT FALSE,
+    is_correct BOOLEAN NOT NULL DEFAULT FALSE,
+    marks_awarded DECIMAL(6, 2) NOT NULL DEFAULT 0.00,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (answer_id),
+    UNIQUE KEY uq_waans_attempt_question (attempt_id, question_id),
+    INDEX idx_waans_attempt_id (attempt_id),
+    INDEX idx_waans_question_id (question_id),
+    CONSTRAINT fk_waans_attempt
+        FOREIGN KEY (attempt_id) REFERENCES weekly_aptitude_attempts (attempt_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_waans_question
+        FOREIGN KEY (question_id) REFERENCES weekly_aptitude_questions (question_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

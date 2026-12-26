@@ -28,7 +28,17 @@ import { AptitudeOverviewSection } from '../components/aptitude/AptitudeOverview
 import { AptitudeAnalyticsSection } from '../components/aptitude/AptitudeAnalyticsSection'
 import { AptitudeTestFormModal } from '../components/aptitude/AptitudeTestFormModal'
 import { AptitudeTestDetailModal } from '../components/aptitude/AptitudeTestDetailModal'
+import { WeeklyChallengeSection } from '../components/aptitude/WeeklyChallengeSection'
+import { WeeklyChallengeTestModal } from '../components/aptitude/WeeklyChallengeTestModal'
+import { WeeklyChallengeResultsModal } from '../components/aptitude/WeeklyChallengeResultsModal'
 import { DeleteConfirmModal } from '../components/ui/DeleteConfirmModal'
+import {
+  getCurrentWeeklyChallenge,
+  getWeeklyChallengeHistory,
+  getWeeklyChallengeResults,
+  startWeeklyChallenge,
+  submitWeeklyChallenge,
+} from '../services/weeklyChallengeService'
 
 const PAGE_SIZE_OPTIONS = [6, 10, 15]
 const EMPTY_ANALYTICS = mapAptitudeAnalyticsFromApi({})
@@ -74,6 +84,37 @@ export function AptitudePage() {
   const [deletingTest, setDeletingTest] = useState(null)
   const [feedbackBanner, setFeedbackBanner] = useState('')
 
+  // Weekly Aptitude Challenge state
+  const [weeklyChallenge, setWeeklyChallenge] = useState(null)
+  const [weeklyHistory, setWeeklyHistory] = useState({
+    summary: { total_completed: 0, average_score: 0, average_accuracy: 0, best_score: 0 },
+    items: [],
+    trend: [],
+  })
+  const [isLoadingWeekly, setIsLoadingWeekly] = useState(true)
+  const [isStartingWeekly, setIsStartingWeekly] = useState(false)
+  const [activeChallengeSession, setActiveChallengeSession] = useState(null)
+  const [isSubmittingWeekly, setIsSubmittingWeekly] = useState(false)
+  const [weeklySubmitError, setWeeklySubmitError] = useState('')
+  const [weeklyResults, setWeeklyResults] = useState(null)
+
+  const fetchWeeklyChallengeData = useCallback(async () => {
+    setIsLoadingWeekly(true)
+    try {
+      const [currRes, histRes] = await Promise.all([
+        getCurrentWeeklyChallenge(),
+        getWeeklyChallengeHistory(),
+      ])
+      setWeeklyChallenge(currRes)
+      setWeeklyHistory(histRes)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError((prev) => prev || normalized.message || 'Unable to load weekly challenge.')
+    } finally {
+      setIsLoadingWeekly(false)
+    }
+  }, [])
+
   const fetchAptitudeData = useCallback(async () => {
     setIsLoading(true)
     setLoadError('')
@@ -116,6 +157,10 @@ export function AptitudePage() {
   useEffect(() => {
     fetchAptitudeData()
   }, [fetchAptitudeData])
+
+  useEffect(() => {
+    fetchWeeklyChallengeData()
+  }, [fetchWeeklyChallengeData])
 
   const totalItems = pagination.total_items ?? tests.length
   const totalPages = Math.max(1, pagination.total_pages || 1)
@@ -182,6 +227,58 @@ export function AptitudePage() {
     }
   }
 
+  const handleStartWeeklyChallenge = async (challengeId) => {
+    setIsStartingWeekly(true)
+    setLoadError('')
+    setWeeklySubmitError('')
+    try {
+      const session = await startWeeklyChallenge(challengeId)
+      setActiveChallengeSession(session)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Unable to start weekly challenge.')
+      await fetchWeeklyChallengeData()
+    } finally {
+      setIsStartingWeekly(false)
+    }
+  }
+
+  const handleSubmitWeeklyChallenge = async (payload) => {
+    if (!activeChallengeSession?.challenge?.challenge_id) return
+    setIsSubmittingWeekly(true)
+    setWeeklySubmitError('')
+    try {
+      const results = await submitWeeklyChallenge(
+        activeChallengeSession.challenge.challenge_id,
+        payload,
+      )
+      setActiveChallengeSession(null)
+      setWeeklyResults(results)
+      setFeedbackBanner(
+        `Weekly Aptitude Challenge submitted: ${results.attempt.score}/${results.attempt.max_score} (${results.attempt.accuracy_percentage}% accuracy).`,
+      )
+      await Promise.all([fetchWeeklyChallengeData(), fetchAptitudeData()])
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setWeeklySubmitError(
+        normalized.message || 'Failed to submit weekly challenge.',
+      )
+    } finally {
+      setIsSubmittingWeekly(false)
+    }
+  }
+
+  const handleViewWeeklyResults = async (attemptId) => {
+    setLoadError('')
+    try {
+      const results = await getWeeklyChallengeResults(attemptId)
+      setWeeklyResults(results)
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Unable to load challenge results.')
+    }
+  }
+
   return (
     <WorkspaceLayout
       title="Aptitude"
@@ -235,7 +332,20 @@ export function AptitudePage() {
             setModalApiError('')
             setFormModalState({ mode: 'add' })
           }}
-          onRefresh={fetchAptitudeData}
+          onRefresh={() => {
+            fetchAptitudeData()
+            fetchWeeklyChallengeData()
+          }}
+        />
+
+        {/* Weekly Aptitude Challenge & History */}
+        <WeeklyChallengeSection
+          challenge={weeklyChallenge}
+          history={weeklyHistory}
+          isLoadingChallenge={isLoadingWeekly}
+          isStarting={isStartingWeekly}
+          onStartOrResume={handleStartWeeklyChallenge}
+          onViewResults={handleViewWeeklyResults}
         />
 
         {/* Test Records Management */}
@@ -697,6 +807,26 @@ export function AptitudePage() {
           itemLabel={deletingTest.title}
           onConfirm={handleConfirmDelete}
           onClose={() => setDeletingTest(null)}
+        />
+      )}
+
+      {activeChallengeSession && (
+        <WeeklyChallengeTestModal
+          session={activeChallengeSession}
+          isSubmitting={isSubmittingWeekly}
+          submitError={weeklySubmitError}
+          onSubmit={handleSubmitWeeklyChallenge}
+          onClose={() => {
+            setActiveChallengeSession(null)
+            fetchWeeklyChallengeData()
+          }}
+        />
+      )}
+
+      {weeklyResults && (
+        <WeeklyChallengeResultsModal
+          results={weeklyResults}
+          onClose={() => setWeeklyResults(null)}
         />
       )}
     </WorkspaceLayout>

@@ -10,6 +10,7 @@ from app.routes.interviews import interviews_bp
 from app.routes.profile import profile_bp
 from app.routes.projects import projects_bp
 from app.routes.skills import skills_bp
+from app.routes.weekly_challenge import weekly_challenge_bp
 
 
 def register_blueprints(app: Flask) -> None:
@@ -22,5 +23,6 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(skills_bp)
     app.register_blueprint(interviews_bp)
     app.register_blueprint(aptitude_bp)
+    app.register_blueprint(weekly_challenge_bp)
     app.register_blueprint(goals_bp)
     app.register_blueprint(analytics_bp)

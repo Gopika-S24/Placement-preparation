@@ -830,3 +830,39 @@ Identifies weakest DSA topics (`dsa_weak_topics`), lowest-accuracy aptitude cate
   }
 }
 ```
+
+---
+
+## 10. Weekly Aptitude Challenge Module
+
+One shared 20-question assessment (100 marks, 30 minutes, covering Quantitative Aptitude, Logical Reasoning, Verbal Ability, and Data Interpretation) is generated every Monday and stored in `weekly_aptitude_challenges` + `weekly_aptitude_questions`.
+
+### 10.1 `GET /api/weekly-challenge/current`
+- **Auth:** JWT Required
+- **Success Response (`200 OK`):** Current week's challenge metadata (`week_key`, `week_start_date`, `week_end_date`, `total_questions`, `total_marks`, `time_limit_minutes`, `categories`, `availability_status` = `available | in_progress | completed`, `attempt`).
+
+### 10.2 `GET /api/weekly-challenge/{challenge_id}`
+- **Auth:** JWT Required
+- **Success Response (`200 OK`):** Challenge metadata and authenticated student's attempt status (`404` if not found).
+
+### 10.3 `POST /api/weekly-challenge/{challenge_id}/start`
+- **Auth:** JWT Required
+- **Success Response (`200 OK`):** Creates or resumes an `in_progress` attempt and returns `{ challenge, attempt, questions }` (without `correct_option` or `explanation`). Returns `409 Conflict` if already completed.
+
+### 10.4 `PUT /api/weekly-challenge/attempts/{attempt_id}/progress`
+- **Auth:** JWT Required (Attempt Owner)
+- **Request Body:** `{ "answers": [{ "question_id": 1, "selected_option": "B", "marked_for_review": false }] }`
+- **Success Response (`200 OK`):** `{ "attempt_id": 1, "remaining_seconds": 1620, "saved_count": 4 }`. Auto-finalizes with `409` if timer has expired.
+
+### 10.5 `POST /api/weekly-challenge/{challenge_id}/submit`
+- **Auth:** JWT Required (Attempt Owner)
+- **Request Body:** `{ "attempt_id": 1, "answers": [...], "timed_out": false }`
+- **Success Response (`201 Created`):** Server-graded `{ challenge, attempt, performance_summary, category_breakdown, difficulty_breakdown, answer_review }`. Returns `409 Conflict` on duplicate submission.
+
+### 10.6 `GET /api/weekly-challenge/history`
+- **Auth:** JWT Required
+- **Success Response (`200 OK`):** `{ summary, items, trend }` of the student's completed weekly challenges across weeks.
+
+### 10.7 `GET /api/weekly-challenge/results/{attempt_id}`
+- **Auth:** JWT Required (Attempt Owner)
+- **Success Response (`200 OK`):** Full graded breakdown and question-by-question `answer_review` with explanations and concept references (`403` for another student's attempt, `400` if still `in_progress`).
