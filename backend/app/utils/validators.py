@@ -883,6 +883,76 @@ def validate_goal_query_params(args) -> tuple[dict, dict[str, str]]:
     return params, errors
 
 
+def validate_dsa_weekly_target_payload(
+    payload: dict, is_create: bool
+) -> tuple[dict, dict[str, str]]:
+    """Validate create and update payloads for DSA weekly topic targets."""
+    cleaned: dict = {}
+    errors: dict[str, str] = {}
+
+    if "topic" in payload:
+        val = _validate_enum(payload["topic"], DSA_TOPICS, "topic", errors)
+        if val is not None:
+            cleaned["topic"] = val
+    elif is_create:
+        errors["topic"] = "topic is required"
+
+    if "target_count" in payload:
+        raw_count = payload["target_count"]
+        if isinstance(raw_count, bool) or not isinstance(raw_count, int) or raw_count <= 0:
+            errors["target_count"] = "target_count must be an integer greater than 0"
+        elif raw_count > 1000:
+            errors["target_count"] = "target_count must be 1000 or less"
+        else:
+            cleaned["target_count"] = raw_count
+    elif is_create:
+        errors["target_count"] = "target_count is required"
+
+    for date_field in ("week_start_date", "week_end_date"):
+        if date_field in payload:
+            parsed = _parse_iso_date(payload[date_field], date_field, errors)
+            if parsed is not None:
+                cleaned[date_field] = parsed
+        elif is_create:
+            errors[date_field] = f"{date_field} is required"
+
+    if "week_start_date" in cleaned and "week_end_date" in cleaned:
+        span_days = (cleaned["week_end_date"] - cleaned["week_start_date"]).days
+        if span_days <= 0:
+            errors["week_end_date"] = "week_end_date must be after week_start_date"
+        elif span_days > 7:
+            errors["week_end_date"] = (
+                "Target range must represent a valid single week (at most 7 days apart)"
+            )
+
+    return cleaned, errors
+
+
+def validate_dsa_weekly_target_query_params(args) -> tuple[dict, dict[str, str]]:
+    """Validate filtering query parameters for GET /api/dsa/weekly-targets."""
+    params: dict = {}
+    errors: dict[str, str] = {}
+
+    topic = args.get("topic")
+    if topic is not None and topic.strip():
+        valid_topic = _validate_enum(topic, DSA_TOPICS, "topic", errors)
+        if valid_topic is not None:
+            params["topic"] = valid_topic
+
+    for date_field in ("week_start_date", "week_end_date"):
+        raw_d = args.get(date_field)
+        if raw_d is not None and raw_d.strip():
+            parsed = _parse_iso_date(raw_d, date_field, errors)
+            if parsed is not None:
+                params[date_field] = parsed
+
+    if "week_start_date" in params and "week_end_date" in params:
+        if params["week_end_date"] <= params["week_start_date"]:
+            errors["week_end_date"] = "week_end_date must be after week_start_date"
+
+    return params, errors
+
+
 def validate_trends_query_params(args) -> tuple[dict, dict[str, str]]:
     """Validate query parameters for GET /api/analytics/trends."""
     params: dict = {}

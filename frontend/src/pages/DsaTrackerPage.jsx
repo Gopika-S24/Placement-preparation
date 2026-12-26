@@ -24,17 +24,25 @@ import {
 import { normalizeApiError } from '../services/api'
 import {
   createDsaProblem,
+  createDsaWeeklyTarget,
   deleteDsaProblem,
+  deleteDsaWeeklyTarget,
   getDsaAnalytics,
+  getDsaConnectionStatus,
+  getWeekBounds,
   listDsaProblems,
+  listDsaWeeklyTargets,
   mapDsaAnalyticsFromApi,
+  shiftWeekBounds,
   updateDsaProblem,
+  updateDsaWeeklyTarget,
 } from '../services/dsaService'
 import { DsaOverviewSection } from '../components/dsa/DsaOverviewSection'
 import { DsaAnalyticsSection } from '../components/dsa/DsaAnalyticsSection'
 import { DsaProblemFormModal } from '../components/dsa/DsaProblemFormModal'
 import { DsaProblemDetailModal } from '../components/dsa/DsaProblemDetailModal'
 import { DsaDeleteConfirmModal } from '../components/dsa/DsaDeleteConfirmModal'
+import { DsaWeeklyTargetModal } from '../components/dsa/DsaWeeklyTargetModal'
 
 const PAGE_SIZE_OPTIONS = [6, 10, 15]
 
@@ -71,10 +79,22 @@ export function DsaTrackerPage() {
     has_prev: false,
   })
   const [analytics, setAnalytics] = useState(EMPTY_ANALYTICS)
+  const [connectionStatus, setConnectionStatus] = useState({
+    state: 'checking',
+    databaseConnected: false,
+  })
+  const [currentWeek] = useState(() => getWeekBounds(new Date()))
+  const [selectedWeek, setSelectedWeek] = useState(() => getWeekBounds(new Date()))
+  const [weeklyTargets, setWeeklyTargets] = useState([])
+  const [availableWeeks, setAvailableWeeks] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [modalApiError, setModalApiError] = useState('')
+  const [targetModalState, setTargetModalState] = useState(null)
+  const [isSavingTarget, setIsSavingTarget] = useState(false)
+  const [targetModalApiError, setTargetModalApiError] = useState('')
+  const [deletingTarget, setDeletingTarget] = useState(null)
 
   // Filter, search, sort & pagination state
   const [searchQuery, setSearchQuery] = useState('')
@@ -107,29 +127,45 @@ export function DsaTrackerPage() {
             : ['created_at', 'desc']
 
     try {
-      const [listResult, analyticsResult] = await Promise.all([
-        listDsaProblems({
-          page,
-          per_page: pageSize,
-          search: searchQuery,
-          platform: platformFilter,
-          difficulty: difficultyFilter,
-          topic: topicFilter,
-          solving_status: statusFilter,
-          start_date: dateFrom,
-          end_date: dateTo,
-          sort_by: sortFieldKey,
-          sort_order: sortOrder,
-        }),
-        getDsaAnalytics(),
-      ])
+      const [listResult, analyticsResult, targetsResult, statusResult] =
+        await Promise.all([
+          listDsaProblems({
+            page,
+            per_page: pageSize,
+            search: searchQuery,
+            platform: platformFilter,
+            difficulty: difficultyFilter,
+            topic: topicFilter,
+            solving_status: statusFilter,
+            start_date: dateFrom,
+            end_date: dateTo,
+            sort_by: sortFieldKey,
+            sort_order: sortOrder,
+          }),
+          getDsaAnalytics(),
+          listDsaWeeklyTargets({
+            weekStartDate: selectedWeek.weekStartDate,
+            weekEndDate: selectedWeek.weekEndDate,
+          }),
+          getDsaConnectionStatus().catch(() => ({
+            apiConnected: false,
+            databaseConnected: false,
+          })),
+        ])
 
       setProblems(listResult.items)
       setPagination(listResult.pagination)
       setAnalytics(analyticsResult)
+      setWeeklyTargets(targetsResult.items)
+      setAvailableWeeks(targetsResult.availableWeeks)
+      setConnectionStatus({
+        state: statusResult.databaseConnected ? 'connected' : 'error',
+        databaseConnected: statusResult.databaseConnected,
+      })
     } catch (err) {
       const normalized = normalizeApiError(err)
       setLoadError(normalized.message || 'Unable to load DSA problems from server.')
+      setConnectionStatus({ state: 'error', databaseConnected: false })
     } finally {
       setIsLoading(false)
     }
@@ -144,6 +180,7 @@ export function DsaTrackerPage() {
     dateFrom,
     dateTo,
     sortBy,
+    selectedWeek,
   ])
 
   useEffect(() => {
@@ -225,10 +262,67 @@ export function DsaTrackerPage() {
     }
   }
 
+  const handleSaveWeeklyTarget = async (formValues) => {
+    setIsSavingTarget(true)
+    setTargetModalApiError('')
+    try {
+      if (targetModalState?.mode === 'edit' && targetModalState.target) {
+        const res = await updateDsaWeeklyTarget(
+          targetModalState.target.target_id,
+          formValues,
+        )
+        setFeedbackBanner(
+          res.message || `Updated weekly target for ${formValues.topic}.`,
+        )
+      } else {
+        const res = await createDsaWeeklyTarget(formValues)
+        setFeedbackBanner(
+          res.message || `Added weekly target for ${formValues.topic}.`,
+        )
+      }
+      const nextWeek = {
+        weekStartDate: formValues.weekStartDate,
+        weekEndDate: formValues.weekEndDate,
+      }
+      const isSameWeek =
+        nextWeek.weekStartDate === selectedWeek.weekStartDate &&
+        nextWeek.weekEndDate === selectedWeek.weekEndDate
+      setTargetModalState(null)
+      if (!isSameWeek) {
+        setSelectedWeek(nextWeek)
+      } else {
+        await fetchDsaData()
+      }
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setTargetModalApiError(
+        normalized.message || 'Failed to save weekly target.',
+      )
+    } finally {
+      setIsSavingTarget(false)
+    }
+  }
+
+  const handleConfirmDeleteTarget = async () => {
+    if (!deletingTarget) return
+    try {
+      const res = await deleteDsaWeeklyTarget(deletingTarget.target_id)
+      setFeedbackBanner(
+        res.message || `Deleted weekly target for ${deletingTarget.topic}.`,
+      )
+      setDeletingTarget(null)
+      await fetchDsaData()
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setLoadError(normalized.message || 'Failed to delete weekly target.')
+      setDeletingTarget(null)
+    }
+  }
+
   return (
     <WorkspaceLayout
-      title="DSA Tracker"
-      subtitle="Live problem tracking, filtering, MySQL persistence, and progress analytics"
+      title="DSA Problem Tracker"
+      subtitle="Track your coding practice, manage problems across platforms, monitor weekly targets and analyze your problem-solving progress."
     >
       <div className="space-y-8">
         {loadError && (
@@ -272,6 +366,7 @@ export function DsaTrackerPage() {
         {/* Overview KPI Section */}
         <DsaOverviewSection
           overview={analytics.overview}
+          connectionStatus={connectionStatus}
           isLoading={isLoading}
           onAddProblem={() => {
             setModalApiError('')
@@ -797,9 +892,94 @@ export function DsaTrackerPage() {
         {/* Live-Computed Analytics Section */}
         <DsaAnalyticsSection
           analytics={analytics}
+          weeklyTargets={weeklyTargets}
+          availableWeeks={availableWeeks}
+          selectedWeek={selectedWeek}
+          currentWeek={currentWeek}
           onSelectProblem={(p) => setViewingProblem(p)}
+          onPrevWeek={() =>
+            setSelectedWeek((prev) => shiftWeekBounds(prev.weekStartDate, -1))
+          }
+          onNextWeek={() =>
+            setSelectedWeek((prev) => shiftWeekBounds(prev.weekStartDate, 1))
+          }
+          onSelectWeek={(wk) => setSelectedWeek(wk)}
+          onAddWeeklyTarget={() => {
+            setTargetModalApiError('')
+            setTargetModalState({ mode: 'add' })
+          }}
+          onEditWeeklyTarget={(t) => {
+            setTargetModalApiError('')
+            setTargetModalState({ mode: 'edit', target: t })
+          }}
+          onDeleteWeeklyTarget={(t) => setDeletingTarget(t)}
         />
       </div>
+
+      {/* Add / Edit Weekly Target Modal */}
+      {targetModalState && (
+        <DsaWeeklyTargetModal
+          key={targetModalState.target?.target_id || targetModalState.mode}
+          mode={targetModalState.mode}
+          target={targetModalState.target}
+          defaultWeek={selectedWeek}
+          isSubmitting={isSavingTarget}
+          apiError={targetModalApiError}
+          onSave={handleSaveWeeklyTarget}
+          onClose={() => {
+            setTargetModalApiError('')
+            setTargetModalState(null)
+          }}
+        />
+      )}
+
+      {/* Weekly Target Delete Confirmation Modal */}
+      {deletingTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-target-modal-title"
+          onClick={() => setDeletingTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0B101C] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="font-mono text-[10px] uppercase tracking-wider text-rose-400">
+              Delete Target
+            </p>
+            <h3
+              id="delete-target-modal-title"
+              className="mt-1 text-base font-semibold text-white"
+            >
+              Remove weekly target for {deletingTarget.topic}?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-400">
+              This removes the target of {deletingTarget.target_count} problems
+              for {deletingTarget.week_start_date} to{' '}
+              {deletingTarget.week_end_date}. Solved DSA problems remain
+              unaffected.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeletingTarget(null)}
+                className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:border-white/25 hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteTarget}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 cursor-pointer"
+              >
+                Delete Target
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Modal */}
       {formModalState && (

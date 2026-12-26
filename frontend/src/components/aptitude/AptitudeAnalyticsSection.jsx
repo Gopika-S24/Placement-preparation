@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   AlertTriangle,
-  Calendar,
   CheckCircle2,
   Info,
 } from 'lucide-react'
@@ -11,7 +10,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -26,9 +24,12 @@ const TOOLTIP_STYLE = {
   color: '#F8FAFC',
 }
 
+const TOOLTIP_ITEM_STYLE = { color: '#F8FAFC' }
+const TOOLTIP_LABEL_STYLE = { color: '#94A3B8', marginBottom: '2px' }
+
 function ChartCard({ eyebrow, title, headerRight, children }) {
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
+    <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 select-none">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
@@ -36,28 +37,22 @@ function ChartCard({ eyebrow, title, headerRight, children }) {
           </p>
           <h3 className="mt-1 text-sm font-semibold text-white">{title}</h3>
         </div>
-        {headerRight || (
-          <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
-            Live API
-          </span>
-        )}
+        {headerRight || null}
       </div>
       {children}
     </div>
   )
 }
 
-export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
+export function AptitudeAnalyticsSection({ analytics }) {
   const [activityPeriod, setActivityPeriod] = useState('weekly')
 
   const {
     overview,
     categoryStats,
-    questionBreakdown,
     weeklyActivity,
     monthlyActivity,
     marksTrend,
-    recentTests,
     improvementInsights,
   } = analytics
 
@@ -126,6 +121,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
           <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
+                accessibilityLayer={false}
                 data={categoryStats}
                 margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
               >
@@ -145,13 +141,19 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                   tickLine={false}
                   tick={{ fill: '#64748B', fontSize: 11 }}
                 />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Tooltip
+                  cursor={false}
+                  contentStyle={TOOLTIP_STYLE}
+                  itemStyle={TOOLTIP_ITEM_STYLE}
+                  labelStyle={TOOLTIP_LABEL_STYLE}
+                />
                 <Bar
                   dataKey="testsCount"
                   name="Tests Taken"
                   fill="#3B82F6"
                   radius={[4, 4, 0, 0]}
                   barSize={26}
+                  activeBar={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -165,6 +167,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
           <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
+                accessibilityLayer={false}
                 data={categoryStats}
                 margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
               >
@@ -185,7 +188,10 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                   tick={{ fill: '#64748B', fontSize: 11 }}
                 />
                 <Tooltip
+                  cursor={false}
                   contentStyle={TOOLTIP_STYLE}
+                  itemStyle={TOOLTIP_ITEM_STYLE}
+                  labelStyle={TOOLTIP_LABEL_STYLE}
                   formatter={(value) => [`${value}%`, 'Category Accuracy']}
                 />
                 <Bar
@@ -194,6 +200,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                   fill="#14B8A6"
                   radius={[4, 4, 0, 0]}
                   barSize={26}
+                  activeBar={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -201,55 +208,11 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
         </ChartCard>
       </div>
 
-      {/* Row 2: 3. Question Breakdown, 4. Weekly/Monthly Activity & 5. Marks Trend */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-4">
+      {/* Row 2: 3. Weekly/Monthly Activity & 4. Marks Trend */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div>
           <ChartCard
-            eyebrow="03 · Answer Outcome"
-            title="Question Breakdown"
-          >
-            <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={questionBreakdown}
-                  margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    stroke="rgba(255,255,255,0.05)"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#CBD5E1', fontSize: 11 }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#64748B', fontSize: 11 }}
-                  />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  <Bar
-                    dataKey="count"
-                    name="Questions"
-                    radius={[4, 4, 0, 0]}
-                    barSize={28}
-                  >
-                    {questionBreakdown.map((item) => (
-                      <Cell key={item.label} fill={item.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-        </div>
-
-        <div className="lg:col-span-4">
-          <ChartCard
-            eyebrow="04 · Practice Cadence"
+            eyebrow="03 · Practice Cadence"
             title="Tests Taken Over Time"
             headerRight={
               <div
@@ -277,6 +240,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
             <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
+                  accessibilityLayer={false}
                   data={activeActivitySeries}
                   margin={{ top: 10, right: 8, left: -18, bottom: 0 }}
                 >
@@ -296,13 +260,19 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                     tickLine={false}
                     tick={{ fill: '#64748B', fontSize: 11 }}
                   />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip
+                    cursor={false}
+                    contentStyle={TOOLTIP_STYLE}
+                    itemStyle={TOOLTIP_ITEM_STYLE}
+                    labelStyle={TOOLTIP_LABEL_STYLE}
+                  />
                   <Bar
                     dataKey="tests"
                     name="Tests Taken"
                     fill="#3B82F6"
                     radius={[4, 4, 0, 0]}
-                    barSize={20}
+                    barSize={24}
+                    activeBar={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -310,9 +280,9 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
           </ChartCard>
         </div>
 
-        <div className="lg:col-span-4">
+        <div>
           <ChartCard
-            eyebrow="05 · Score Trajectory"
+            eyebrow="04 · Score Trajectory"
             title="Score Trend Across Recent Tests"
           >
             {marksTrend.length === 0 ? (
@@ -323,6 +293,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
               <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
+                    accessibilityLayer={false}
                     data={marksTrend}
                     margin={{ top: 10, right: 8, left: -18, bottom: 0 }}
                   >
@@ -348,7 +319,13 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                       tick={{ fill: '#64748B', fontSize: 11 }}
                     />
                     <Tooltip
+                      cursor={{
+                        stroke: 'rgba(20, 184, 166, 0.35)',
+                        strokeWidth: 1,
+                      }}
                       contentStyle={TOOLTIP_STYLE}
+                      itemStyle={TOOLTIP_ITEM_STYLE}
+                      labelStyle={TOOLTIP_LABEL_STYLE}
                       formatter={(value, _name, item) => [
                         `${value}`,
                         item?.payload?.title || 'Score',
@@ -361,6 +338,7 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
                       stroke="#14B8A6"
                       strokeWidth={2}
                       fill="url(#aptMarksFill)"
+                      activeDot={{ r: 5, fill: '#14B8A6', stroke: '#070B13', strokeWidth: 2 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -370,64 +348,8 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
         </div>
       </div>
 
-      {/* Row 3: Recent Tests & Areas for Improvement */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-6">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
-                Recent Activity
-              </p>
-              <h3 className="mt-1 text-sm font-semibold text-white">
-                Recently Completed Tests
-              </h3>
-            </div>
-            <span className="font-mono text-[10px] text-slate-400">
-              Latest 5 sessions
-            </span>
-          </div>
-
-          {recentTests.length === 0 ? (
-            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-6 text-center text-xs text-slate-500">
-              No recent aptitude tests recorded yet.
-            </div>
-          ) : (
-            <ul className="space-y-2.5">
-              {recentTests.map((t) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTest(t)}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080C15] px-4 py-3 text-left transition-colors hover:border-white/[0.16] cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-white">
-                        {t.title}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-400">
-                        <span className="text-[#60A5FA]">{t.category}</span>
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          {t.testDate}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right font-mono tabular-nums">
-                      <div className="text-xs font-semibold text-[#14B8A6]">
-                        {t.accuracy}%
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        Score: {t.score}
-                      </div>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-6">
+      {/* Areas for Improvement */}
+      <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
           <div className="mb-4">
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
               Diagnostics
@@ -490,7 +412,6 @@ export function AptitudeAnalyticsSection({ analytics, onSelectTest }) {
               ))}
             </div>
           )}
-        </div>
       </div>
     </section>
   )

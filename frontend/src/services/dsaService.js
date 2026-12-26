@@ -269,3 +269,177 @@ export async function deleteDsaProblem(problemId) {
     message: response.data?.message || 'DSA problem deleted.',
   }
 }
+
+export async function getDsaConnectionStatus() {
+  const response = await apiClient.get('/api/dsa/status')
+  const raw = unwrapEnvelope(response.data)
+  return {
+    apiConnected: Boolean(raw?.api_connected),
+    databaseConnected: Boolean(raw?.database_connected),
+  }
+}
+
+export function toIsoDateString(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function getWeekBounds(referenceDate = new Date()) {
+  const base =
+    typeof referenceDate === 'string'
+      ? new Date(`${referenceDate}T12:00:00`)
+      : new Date(
+          referenceDate.getFullYear(),
+          referenceDate.getMonth(),
+          referenceDate.getDate(),
+          12,
+          0,
+          0,
+        )
+  const dayOfWeek = base.getDay() // 0 = Sun, 1 = Mon, ...
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+  const start = new Date(base)
+  start.setDate(base.getDate() + diffToMonday)
+  const end = new Date(start)
+  end.setDate(start.getDate() + 6)
+  return {
+    weekStartDate: toIsoDateString(start),
+    weekEndDate: toIsoDateString(end),
+  }
+}
+
+export function shiftWeekBounds(weekStartDate, deltaWeeks) {
+  const start = new Date(`${weekStartDate}T12:00:00`)
+  start.setDate(start.getDate() + deltaWeeks * 7)
+  const end = new Date(start)
+  end.setDate(start.getDate() + 6)
+  return {
+    weekStartDate: toIsoDateString(start),
+    weekEndDate: toIsoDateString(end),
+  }
+}
+
+export function formatWeekRangeLabel(weekStartDate, weekEndDate) {
+  if (!weekStartDate || !weekEndDate) return ''
+  const start = new Date(`${weekStartDate}T12:00:00`)
+  const end = new Date(`${weekEndDate}T12:00:00`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${weekStartDate} - ${weekEndDate}`
+  }
+  const fmt = (dt, withYear) =>
+    dt.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      ...(withYear ? { year: 'numeric' } : {}),
+    })
+  const showYear = start.getFullYear() !== new Date().getFullYear() || end.getFullYear() !== new Date().getFullYear()
+  return `${fmt(start, false)} – ${fmt(end, showYear)}`
+}
+
+function mapWeeklyTargetFromApi(row) {
+  return {
+    target_id: row.target_id,
+    id: row.target_id,
+    student_id: row.student_id,
+    topic: row.topic || 'Arrays',
+    target_count: Number(row.target_count ?? 0),
+    solved_count: Number(row.solved_count ?? 0),
+    completion_percentage: Number(row.completion_percentage ?? 0),
+    is_exceeded: Boolean(row.is_exceeded),
+    exceeded_by: Number(row.exceeded_by ?? 0),
+    week_start_date: row.week_start_date || '',
+    week_end_date: row.week_end_date || '',
+    created_at: row.created_at || '',
+    updated_at: row.updated_at || '',
+  }
+}
+
+export function validateWeeklyTargetInput(form) {
+  const errors = {}
+  if (!form.topic || !DSA_TOPICS.includes(form.topic)) {
+    errors.topic = 'Please select a valid DSA topic.'
+  }
+  const count = Number(form.targetCount)
+  if (!Number.isInteger(count) || count < 1 || count > 1000) {
+    errors.targetCount = 'Target count must be a whole number between 1 and 1000.'
+  }
+  if (!form.weekStartDate) {
+    errors.weekStartDate = 'Week start date is required.'
+  }
+  if (!form.weekEndDate) {
+    errors.weekEndDate = 'Week end date is required.'
+  }
+  if (form.weekStartDate && form.weekEndDate) {
+    const start = new Date(`${form.weekStartDate}T00:00:00`)
+    const end = new Date(`${form.weekEndDate}T00:00:00`)
+    const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24))
+    if (diffDays <= 0) {
+      errors.weekEndDate = 'Week end date must be after the start date.'
+    } else if (diffDays > 7) {
+      errors.weekEndDate = 'Target range cannot exceed 7 days for a weekly target.'
+    }
+  }
+  return errors
+}
+
+export async function listDsaWeeklyTargets(params = {}) {
+  const query = {}
+  if (params.weekStartDate) query.week_start_date = params.weekStartDate
+  if (params.weekEndDate) query.week_end_date = params.weekEndDate
+  if (params.topic && params.topic !== 'ALL') query.topic = params.topic
+
+  const response = await apiClient.get('/api/dsa/weekly-targets', { params: query })
+  const raw = unwrapEnvelope(response.data)
+  const items = Array.isArray(raw) ? raw.map(mapWeeklyTargetFromApi) : []
+  const meta = response.data?.meta || {}
+  const availableWeeks = Array.isArray(meta.available_weeks)
+    ? meta.available_weeks.map((wk) => ({
+        weekStartDate: wk.week_start_date,
+        weekEndDate: wk.week_end_date,
+      }))
+    : []
+  return {
+    items,
+    availableWeeks,
+    totalTargets: Number(meta.total_targets ?? items.length),
+  }
+}
+
+export async function createDsaWeeklyTarget(form) {
+  const payload = {
+    topic: form.topic,
+    target_count: Number(form.targetCount),
+    week_start_date: form.weekStartDate,
+    week_end_date: form.weekEndDate,
+  }
+  const response = await apiClient.post('/api/dsa/weekly-targets', payload)
+  const raw = unwrapEnvelope(response.data)
+  return {
+    message: response.data?.message || 'Weekly target created.',
+    target: mapWeeklyTargetFromApi(raw),
+  }
+}
+
+export async function updateDsaWeeklyTarget(targetId, form) {
+  const payload = {
+    topic: form.topic,
+    target_count: Number(form.targetCount),
+    week_start_date: form.weekStartDate,
+    week_end_date: form.weekEndDate,
+  }
+  const response = await apiClient.put(`/api/dsa/weekly-targets/${targetId}`, payload)
+  const raw = unwrapEnvelope(response.data)
+  return {
+    message: response.data?.message || 'Weekly target updated.',
+    target: mapWeeklyTargetFromApi(raw),
+  }
+}
+
+export async function deleteDsaWeeklyTarget(targetId) {
+  const response = await apiClient.delete(`/api/dsa/weekly-targets/${targetId}`)
+  return {
+    message: response.data?.message || 'Weekly target deleted.',
+  }
+}

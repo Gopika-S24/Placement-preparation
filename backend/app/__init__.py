@@ -70,3 +70,9 @@ def _register_cli_commands(app: Flask) -> None:
         else:
             click.echo(f"MySQL database connection failed: {err}", err=True)
             raise SystemExit(1)
+
+    @app.cli.command("ensure-tables")
+    def ensure_tables_command():
+        """Safely create any missing database tables without dropping existing data."""
+        db.create_all()
+        click.echo("Database tables verified and missing tables created safely.")

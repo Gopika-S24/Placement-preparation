@@ -16,6 +16,9 @@ const TOOLTIP_STYLE = {
   color: '#F8FAFC',
 }
 
+const TOOLTIP_ITEM_STYLE = { color: '#F8FAFC' }
+const TOOLTIP_LABEL_STYLE = { color: '#94A3B8', marginBottom: '2px' }
+
 export function SkillsVisualizationSection({
   categoryDistribution,
   proficiencyDistribution,
@@ -63,6 +66,7 @@ export function SkillsVisualizationSection({
         <div className="h-60 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
+              accessibilityLayer={false}
               data={categoryDistribution}
               margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
             >
@@ -82,24 +86,32 @@ export function SkillsVisualizationSection({
                 tickLine={false}
                 tick={{ fill: '#64748B', fontSize: 11 }}
               />
-              <Tooltip contentStyle={TOOLTIP_STYLE} />
+              <Tooltip
+                cursor={false}
+                contentStyle={TOOLTIP_STYLE}
+                itemStyle={TOOLTIP_ITEM_STYLE}
+                labelStyle={TOOLTIP_LABEL_STYLE}
+              />
               <Bar
                 dataKey="Expert"
                 stackId="proficiency"
                 fill="#10B981"
                 barSize={26}
+                activeBar={false}
               />
               <Bar
                 dataKey="Advanced"
                 stackId="proficiency"
                 fill="#14B8A6"
                 barSize={26}
+                activeBar={false}
               />
               <Bar
                 dataKey="Intermediate"
                 stackId="proficiency"
                 fill="#3B82F6"
                 barSize={26}
+                activeBar={false}
               />
               <Bar
                 dataKey="Beginner"
@@ -107,6 +119,7 @@ export function SkillsVisualizationSection({
                 fill="#64748B"
                 radius={[4, 4, 0, 0]}
                 barSize={26}
+                activeBar={false}
               />
             </BarChart>
           </ResponsiveContainer>

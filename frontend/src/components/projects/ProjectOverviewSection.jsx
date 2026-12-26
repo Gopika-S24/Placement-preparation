@@ -1,4 +1,4 @@
-import { Database, Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 
 export function ProjectOverviewSection({
   overview,
@@ -11,22 +11,15 @@ export function ProjectOverviewSection({
       <div className="rounded-2xl border border-white/[0.09] bg-[#0B101C] p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                <Database className="h-3 w-3" />
-                Live Sync · Flask + MySQL
-              </span>
-            </div>
-
             <h2
               id="projects-overview-heading"
-              className="mt-3 text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
+              className="text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
             >
               Project Portfolio Manager
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Organize academic, personal, and hackathon builds with stack
-              tags, GitHub links, and deployment proofs synced with MySQL.
+              Organize your projects, manage technologies, track development
+              status and showcase your completed work.
             </p>
           </div>
 
@@ -49,31 +42,6 @@ export function ProjectOverviewSection({
               <Plus className="h-4 w-4" />
               <span>Add Project</span>
             </button>
-          </div>
-        </div>
-
-        {/* Portfolio Completion Progress Strip */}
-        <div className="mt-5 rounded-xl border border-white/[0.07] bg-[#080C15] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-              Portfolio Completion Progress
-            </span>
-            <span className="font-mono text-[11px] text-[#14B8A6] tabular-nums">
-              {overview.completed} of {overview.total} shipped ({overview.completionRate}%)
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuenow={overview.completionRate}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Completed projects percentage"
-            className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.07]"
-          >
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#14B8A6] transition-all duration-300"
-              style={{ width: `${overview.completionRate}%` }}
-            />
           </div>
         </div>
       </div>

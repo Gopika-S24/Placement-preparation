@@ -180,7 +180,7 @@ export function MockInterviewsPage() {
   return (
     <WorkspaceLayout
       title="Mock Interviews"
-      subtitle="Log interview evaluations, 4-dimension scores, and live MySQL telemetry"
+      subtitle="Practice interview assessments, track your performance and identify areas for improvement."
     >
       <div className="space-y-8">
         {loadError && (
@@ -349,7 +349,7 @@ export function MockInterviewsPage() {
           {isLoading && interviews.length === 0 ? (
             <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
               <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
-              <span>Loading mock interviews from MySQL...</span>
+              <span>Loading mock interviews...</span>
             </div>
           ) : !hasActiveFilters && totalItems === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
@@ -357,8 +357,8 @@ export function MockInterviewsPage() {
                 No mock interviews logged yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Log your first interview scorecard to start tracking rubric
-                trends in MySQL.
+                Log your first interview scorecard to start tracking your
+                performance over time.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button

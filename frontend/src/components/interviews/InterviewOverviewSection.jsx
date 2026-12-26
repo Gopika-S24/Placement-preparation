@@ -1,4 +1,4 @@
-import { Database, Plus, RefreshCw, Trophy } from 'lucide-react'
+import { Plus, RefreshCw, Trophy } from 'lucide-react'
 
 function fmtScore(value) {
   return value !== null && value !== undefined ? `${value} / 10` : '—'
@@ -15,23 +15,15 @@ export function InterviewOverviewSection({
       <div className="rounded-2xl border border-white/[0.09] bg-[#0B101C] p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                <Database className="h-3 w-3" />
-                Live Sync · Flask + MySQL
-              </span>
-            </div>
-
             <h2
               id="interviews-overview-heading"
-              className="mt-3 text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
+              className="text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
             >
               Mock Interview Management
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Log company mock interviews, score all 4 rubric dimensions (0–10),
-              and let Flask calculate overall scores and improvement trends in
-              MySQL.
+              Record mock interviews, evaluate technical and communication
+              skills, and monitor your interview performance over time.
             </p>
           </div>
 
@@ -68,7 +60,7 @@ export function InterviewOverviewSection({
             {overview.total}
           </p>
           <p className="mt-1 font-mono text-[10px] text-slate-400">
-            MySQL records
+            Completed rounds
           </p>
         </div>
 
@@ -80,7 +72,7 @@ export function InterviewOverviewSection({
             {fmtScore(overview.averageOverall)}
           </p>
           <p className="mt-1 font-mono text-[10px] text-slate-400">
-            Server-computed avg
+            Across all rounds
           </p>
         </div>
 

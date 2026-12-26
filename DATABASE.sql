@@ -366,3 +366,37 @@ CREATE TABLE IF NOT EXISTS goal_progress_history (
         ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- 12. dsa_weekly_targets: Weekly topic-wise DSA solving targets per student
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dsa_weekly_targets (
+    target_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    student_id BIGINT UNSIGNED NOT NULL,
+    topic ENUM(
+        'Arrays', 'Strings', 'Linked List', 'Linked Lists',
+        'Stacks', 'Queues', 'Stacks & Queues', 'Trees',
+        'Binary Search Trees', 'Graphs', 'Dynamic Programming',
+        'Backtracking', 'Recursion & Backtracking', 'Greedy',
+        'Binary Search', 'Sliding Window', 'Two Pointers',
+        'Heaps', 'Heap / Priority Queue', 'Hashing', 'Tries',
+        'Bit Manipulation', 'Math', 'Sorting', 'Searching',
+        'Sorting & Searching', 'Other'
+    ) NOT NULL,
+    target_count INT UNSIGNED NOT NULL,
+    week_start_date DATE NOT NULL,
+    week_end_date DATE NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (target_id),
+    UNIQUE KEY uq_dsa_weekly_target_student_topic_week (student_id, topic, week_start_date, week_end_date),
+    INDEX idx_dsa_weekly_targets_student_week (student_id, week_start_date, week_end_date),
+    CONSTRAINT fk_dsa_weekly_targets_student
+        FOREIGN KEY (student_id) REFERENCES students (student_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_dsa_weekly_target_count
+        CHECK (target_count > 0),
+    CONSTRAINT chk_dsa_weekly_target_dates
+        CHECK (week_end_date > week_start_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

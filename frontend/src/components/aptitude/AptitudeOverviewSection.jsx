@@ -1,4 +1,4 @@
-import { Database, Plus, RefreshCw, Trophy } from 'lucide-react'
+import { Plus, RefreshCw, Trophy } from 'lucide-react'
 
 export function AptitudeOverviewSection({
   overview,
@@ -11,23 +11,15 @@ export function AptitudeOverviewSection({
       <div className="rounded-2xl border border-white/[0.09] bg-[#0B101C] p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                <Database className="h-3 w-3" />
-                Live Sync · Flask + MySQL
-              </span>
-            </div>
-
             <h2
               id="aptitude-overview-heading"
-              className="mt-3 text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
+              className="text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
             >
               Aptitude Performance Tracker
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Track Quantitative Aptitude, Logical Reasoning, Verbal Ability,
-              and Data Interpretation tests. Accuracy is calculated
-              authoritatively on the Flask backend from MySQL records.
+              Record aptitude tests, review your accuracy and scores, and
+              identify areas where you can improve.
             </p>
           </div>
 

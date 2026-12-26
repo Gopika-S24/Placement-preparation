@@ -6,6 +6,7 @@ from app.models.dsa_problem import (
     DSA_TOPICS,
     DSAProblem,
 )
+from app.models.dsa_weekly_target import DSAWeeklyTarget
 from app.models.goal import GOAL_STATUSES, GOAL_TYPES, Goal, GoalProgressHistory
 from app.models.mock_interview import INTERVIEW_TYPES, MockInterview
 from app.models.project import PROJECT_STATUSES, Project, project_skills
@@ -25,6 +26,7 @@ __all__ = [
     "AptitudeTest",
     "APTITUDE_CATEGORIES",
     "DSAProblem",
+    "DSAWeeklyTarget",
     "DSA_PLATFORMS",
     "DSA_DIFFICULTIES",
     "DSA_TOPICS",

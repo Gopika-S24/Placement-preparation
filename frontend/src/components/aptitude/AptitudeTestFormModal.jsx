@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, Calculator, CheckCircle2, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, X } from 'lucide-react'
 import { APTITUDE_CATEGORIES } from '../../data/aptitudePreviewData'
-import {
-  calculateTestAccuracy,
-  validateAptitudeFormInput,
-} from '../../services/aptitudeService'
+import { validateAptitudeFormInput } from '../../services/aptitudeService'
 
 function buildInitialState(test, defaultDate) {
   if (!test) {
@@ -67,10 +64,6 @@ export function AptitudeTestFormModal({
 
   const isEdit = mode === 'edit' && Boolean(test)
 
-  const liveAccuracy = calculateTestAccuracy(
-    form.correctQuestions,
-    form.incorrectQuestions,
-  )
   const attemptedCount =
     (Number.parseInt(form.correctQuestions, 10) || 0) +
     (Number.parseInt(form.incorrectQuestions, 10) || 0)
@@ -309,26 +302,6 @@ export function AptitudeTestFormModal({
                 )}
               </div>
             </div>
-          </div>
-
-          {/* Read-only Accuracy Preview */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#14B8A6]/30 bg-[#0A171B] px-4 py-3 text-xs">
-            <div className="flex items-center gap-2 text-slate-200">
-              <Calculator className="h-4 w-4 text-[#14B8A6]" />
-              <span>
-                Accuracy Preview{' '}
-                <span className="text-slate-400">
-                  ({form.correctQuestions || 0} / {attemptedCount} attempted ·
-                  authoritative value calculated by Flask)
-                </span>
-              </span>
-            </div>
-            <span
-              data-testid="aptitude-live-accuracy"
-              className="font-mono text-sm font-semibold text-[#14B8A6] tabular-nums"
-            >
-              {liveAccuracy}%
-            </span>
           </div>
 
           {/* Score & Time */}

@@ -1,4 +1,4 @@
-import { Database, Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 
 export function SkillsOverviewSection({
   overview,
@@ -11,16 +11,9 @@ export function SkillsOverviewSection({
       <div className="rounded-2xl border border-white/[0.09] bg-[#0B101C] p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                <Database className="h-3 w-3" />
-                Live Sync · Flask + MySQL
-              </span>
-            </div>
-
             <h2
               id="skills-overview-heading"
-              className="mt-3 text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
+              className="text-xl font-semibold tracking-[-0.025em] text-white sm:text-2xl"
             >
               Technical Skills Matrix
             </h2>
@@ -54,8 +47,8 @@ export function SkillsOverviewSection({
         </div>
       </div>
 
-      {/* 5 Overview Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 4 Overview Cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-white/[0.08] bg-[#0B101C] p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
             Total Skills
@@ -101,18 +94,6 @@ export function SkillsOverviewSection({
           </p>
           <p className="mt-1 font-mono text-[10px] text-slate-400">
             Interview-fluent
-          </p>
-        </div>
-
-        <div className="col-span-2 rounded-xl border border-white/[0.08] bg-[#0B101C] p-4 sm:col-span-1">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-            Categories Active
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-white tabular-nums">
-            {overview.categoriesCovered} / 6
-          </p>
-          <p className="mt-1 font-mono text-[10px] text-slate-400">
-            Domain coverage
           </p>
         </div>
       </div>

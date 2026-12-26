@@ -152,10 +152,10 @@ export function ProjectsPage() {
     try {
       if (formModalState?.mode === 'edit' && formModalState.project) {
         const res = await updateProject(formModalState.project.id, formValues)
-        setFeedbackBanner(res.message || `Updated "${formValues.title.trim()}" in MySQL.`)
+        setFeedbackBanner(res.message || `Updated "${formValues.title.trim()}".`)
       } else {
         const res = await createProject(formValues)
-        setFeedbackBanner(res.message || `Added "${formValues.title.trim()}" to MySQL.`)
+        setFeedbackBanner(res.message || `Added "${formValues.title.trim()}".`)
       }
       setFormModalState(null)
       await fetchProjects()
@@ -189,7 +189,7 @@ export function ProjectsPage() {
   return (
     <WorkspaceLayout
       title="Projects"
-      subtitle="Build and showcase your engineering portfolio backed by Flask and MySQL"
+      subtitle="Manage your academic, personal and hackathon projects, showcase your work and track your development progress."
     >
       <div className="space-y-6">
         {loadError && (
@@ -386,7 +386,7 @@ export function ProjectsPage() {
           {isLoading && projects.length === 0 ? (
             <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
               <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
-              <span>Loading projects from MySQL...</span>
+              <span>Loading projects...</span>
             </div>
           ) : projects.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
@@ -394,8 +394,7 @@ export function ProjectsPage() {
                 No projects added yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Add your first engineering project to showcase your technical
-                work in MySQL.
+                Add your first project to organize and showcase your work.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button

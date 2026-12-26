@@ -185,7 +185,7 @@ export function AptitudePage() {
   return (
     <WorkspaceLayout
       title="Aptitude"
-      subtitle="Track aptitude tests, question accuracy, score trends, and category readiness"
+      subtitle="Track your aptitude practice, evaluate your performance and monitor your progress across different assessment categories."
     >
       <div className="space-y-8">
         {loadError && (
@@ -381,7 +381,7 @@ export function AptitudePage() {
           {isLoading && tests.length === 0 ? (
             <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#080C15] p-10 text-xs text-slate-400">
               <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
-              <span>Loading aptitude tests from MySQL...</span>
+              <span>Loading aptitude tests...</span>
             </div>
           ) : !hasActiveFilters && totalItems === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/[0.12] bg-[#080C15] p-10 text-center">
@@ -390,7 +390,7 @@ export function AptitudePage() {
               </p>
               <p className="mt-1 text-xs text-slate-400">
                 Log your first aptitude practice test to compute accuracy and
-                track progress in MySQL.
+                track your progress.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <button

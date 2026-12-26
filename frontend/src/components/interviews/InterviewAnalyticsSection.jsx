@@ -12,19 +12,17 @@ import {
 import { AlertCircle, Calendar } from 'lucide-react'
 import { ANALYTICS_TOOLTIP_STYLE } from '../analytics/chartTheme'
 
+const TOOLTIP_ITEM_STYLE = { color: '#F8FAFC' }
+const TOOLTIP_LABEL_STYLE = { color: '#94A3B8', marginBottom: '2px' }
+
 function ChartCard({ eyebrow, title, children }) {
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5">
-      <div className="mb-4 flex items-start justify-between gap-2">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
-            {eyebrow}
-          </p>
-          <h3 className="mt-1 text-sm font-semibold text-white">{title}</h3>
-        </div>
-        <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
-          Live API
-        </span>
+    <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 select-none">
+      <div className="mb-4">
+        <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
+          {eyebrow}
+        </p>
+        <h3 className="mt-1 text-sm font-semibold text-white">{title}</h3>
       </div>
       {children}
     </div>
@@ -46,21 +44,16 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
 
   return (
     <section aria-labelledby="interview-analytics-heading" className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#14B8A6]">
-            Interview Telemetry
-          </p>
-          <h2
-            id="interview-analytics-heading"
-            className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl"
-          >
-            Dimension Breakdown, Score Trend &amp; History
-          </h2>
-        </div>
-        <p className="font-mono text-[11px] text-slate-400">
-          Calculated live from MySQL interview scorecards (0–10 scale)
+      <div>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#14B8A6]">
+          Performance Insights
         </p>
+        <h2
+          id="interview-analytics-heading"
+          className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl"
+        >
+          Dimension Breakdown, Score Trend &amp; History
+        </h2>
       </div>
 
       {/* Row 1: Evaluation Rubric Averages & Overall Score Trend */}
@@ -78,6 +71,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
               <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
+                    accessibilityLayer={false}
                     data={dimensionBreakdown}
                     margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
                   >
@@ -98,7 +92,10 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                       tick={{ fill: '#64748B', fontSize: 11 }}
                     />
                     <Tooltip
+                      cursor={false}
                       contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                      itemStyle={TOOLTIP_ITEM_STYLE}
+                      labelStyle={TOOLTIP_LABEL_STYLE}
                       formatter={(val) => [`${val} / 10`, 'Average']}
                     />
                     <Bar
@@ -106,6 +103,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                       fill="#14B8A6"
                       radius={[4, 4, 0, 0]}
                       barSize={28}
+                      activeBar={false}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -127,6 +125,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
               <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
+                    accessibilityLayer={false}
                     data={scoreTrend}
                     margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
                   >
@@ -153,7 +152,13 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                       tick={{ fill: '#64748B', fontSize: 11 }}
                     />
                     <Tooltip
+                      cursor={{
+                        stroke: 'rgba(20, 184, 166, 0.35)',
+                        strokeWidth: 1,
+                      }}
                       contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                      itemStyle={TOOLTIP_ITEM_STYLE}
+                      labelStyle={TOOLTIP_LABEL_STYLE}
                       formatter={(val) => [`${val} / 10`, 'Overall Score']}
                     />
                     <Area
@@ -162,6 +167,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                       stroke="#14B8A6"
                       strokeWidth={2}
                       fill="url(#intScoreFill)"
+                      activeDot={{ r: 5, fill: '#14B8A6', stroke: '#070B13', strokeWidth: 2 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -185,6 +191,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
             <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
+                  accessibilityLayer={false}
                   data={typeDistribution}
                   margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
                 >
@@ -204,13 +211,19 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                     tickLine={false}
                     tick={{ fill: '#64748B', fontSize: 11 }}
                   />
-                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
+                  <Tooltip
+                    cursor={false}
+                    contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                    itemStyle={TOOLTIP_ITEM_STYLE}
+                    labelStyle={TOOLTIP_LABEL_STYLE}
+                  />
                   <Bar
                     dataKey="count"
                     name="Interviews"
                     fill="#3B82F6"
                     radius={[4, 4, 0, 0]}
                     barSize={24}
+                    activeBar={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -230,6 +243,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
             <div className="h-56 w-full rounded-xl border border-white/[0.07] bg-[#070B13] p-3">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
+                  accessibilityLayer={false}
                   data={companyDistribution}
                   margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
                 >
@@ -249,13 +263,19 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                     tickLine={false}
                     tick={{ fill: '#64748B', fontSize: 11 }}
                   />
-                  <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
+                  <Tooltip
+                    cursor={false}
+                    contentStyle={ANALYTICS_TOOLTIP_STYLE}
+                    itemStyle={TOOLTIP_ITEM_STYLE}
+                    labelStyle={TOOLTIP_LABEL_STYLE}
+                  />
                   <Bar
                     dataKey="count"
                     name="Interviews"
                     fill="#2563EB"
                     radius={[4, 4, 0, 0]}
                     barSize={24}
+                    activeBar={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -311,7 +331,7 @@ export function InterviewAnalyticsSection({ analytics, onSelectInterview }) {
                 <button
                   type="button"
                   onClick={() => onSelectInterview(item)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080C15] px-4 py-3 text-left transition-colors hover:border-white/[0.16] cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#080C15] px-4 py-3 text-left transition-colors hover:border-white/[0.16] focus:outline-none active:bg-[#080C15] select-none cursor-pointer"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-white">
