@@ -39,9 +39,6 @@ function ChartCard({ eyebrow, title, subtitle, children }) {
             </p>
           )}
         </div>
-        <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2 py-0.5 font-mono text-[10px] text-[#14B8A6]">
-          Live API
-        </span>
       </div>
       {children}
     </div>
@@ -82,96 +79,7 @@ export function GoalAnalyticsSection({ analytics }) {
         </h2>
       </div>
 
-      {/* Completion Progress & Deadline Horizon Summary */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-7">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
-            D · Completion Progress Summary
-          </p>
-          <h3 className="mt-1 text-sm font-semibold text-white">
-            Goal Completion Snapshot
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Mean completion across all active and completed preparation goals.
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
-              <p className="font-mono text-[10px] uppercase text-slate-500">
-                Overall %
-              </p>
-              <p className="mt-1.5 text-xl font-semibold text-[#3B82F6] tabular-nums">
-                {overview.overallCompletionPercentage}%
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
-              <p className="font-mono text-[10px] uppercase text-slate-500">
-                In Progress
-              </p>
-              <p className="mt-1.5 text-xl font-semibold text-[#14B8A6] tabular-nums">
-                {overview.inProgressCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
-              <p className="font-mono text-[10px] uppercase text-slate-500">
-                Completed Goals
-              </p>
-              <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
-                {overview.completedCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
-              <p className="font-mono text-[10px] uppercase text-slate-500">
-                Remaining Goals
-              </p>
-              <p className="mt-1.5 text-xl font-semibold text-slate-300 tabular-nums">
-                {remainingGoals}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-            F · Deadline Horizon Summary
-          </p>
-          <h3 className="mt-1 text-sm font-semibold text-white">
-            Approaching, Overdue &amp; Completed
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Approaching deadlines include incomplete goals due within 3 days.
-          </p>
-
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3.5 text-center">
-              <p className="font-mono text-[10px] uppercase text-amber-300">
-                Approaching
-              </p>
-              <p className="mt-1.5 text-2xl font-semibold text-white tabular-nums">
-                {approachingCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.06] p-3.5 text-center">
-              <p className="font-mono text-[10px] uppercase text-rose-300">
-                Overdue
-              </p>
-              <p className="mt-1.5 text-2xl font-semibold text-rose-300 tabular-nums">
-                {overview.overdueCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#14B8A6]/25 bg-[#14B8A6]/10 p-3.5 text-center">
-              <p className="font-mono text-[10px] uppercase text-[#14B8A6]">
-                Completed
-              </p>
-              <p className="mt-1.5 text-2xl font-semibold text-[#14B8A6] tabular-nums">
-                {overview.completedCount}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Charts Row 1: Status Donut & Goal Type Distribution */}
+      {/* Row 1: A · Goal Status Distribution & B · Goal Cadence Distribution */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <ChartCard
@@ -297,7 +205,7 @@ export function GoalAnalyticsSection({ analytics }) {
         </div>
       </div>
 
-      {/* Row 2: Weekly Progress History Trend & Recent Progress Logs */}
+      {/* Row 2: C · Weekly Progress Logs & Net Increments & D · Goal Completion Snapshot */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <ChartCard
@@ -356,6 +264,56 @@ export function GoalAnalyticsSection({ analytics }) {
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-5">
           <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
+            D · Completion Progress Summary
+          </p>
+          <h3 className="mt-1 text-sm font-semibold text-white">
+            Goal Completion Snapshot
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Mean completion across all active and completed preparation goals.
+          </p>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
+              <p className="font-mono text-[10px] uppercase text-slate-500">
+                Overall %
+              </p>
+              <p className="mt-1.5 text-xl font-semibold text-[#3B82F6] tabular-nums">
+                {overview.overallCompletionPercentage}%
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
+              <p className="font-mono text-[10px] uppercase text-slate-500">
+                In Progress
+              </p>
+              <p className="mt-1.5 text-xl font-semibold text-[#14B8A6] tabular-nums">
+                {overview.inProgressCount}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
+              <p className="font-mono text-[10px] uppercase text-slate-500">
+                Completed Goals
+              </p>
+              <p className="mt-1.5 text-xl font-semibold text-white tabular-nums">
+                {overview.completedCount}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#080C15] p-3.5">
+              <p className="font-mono text-[10px] uppercase text-slate-500">
+                Remaining Goals
+              </p>
+              <p className="mt-1.5 text-xl font-semibold text-slate-300 tabular-nums">
+                {remainingGoals}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: E · Recent Progress Updates & F · Approaching, Overdue & Completed */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-7">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-[#60A5FA]">
             E · Audit Trail
           </p>
           <h3 className="mt-1 text-sm font-semibold text-white">
@@ -389,6 +347,45 @@ export function GoalAnalyticsSection({ analytics }) {
               ))}
             </ul>
           )}
+        </div>
+
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 lg:col-span-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
+            F · Deadline Horizon Summary
+          </p>
+          <h3 className="mt-1 text-sm font-semibold text-white">
+            Approaching, Overdue &amp; Completed
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Approaching deadlines include incomplete goals due within 3 days.
+          </p>
+
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3.5 text-center">
+              <p className="font-mono text-[10px] uppercase text-amber-300">
+                Approaching
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold text-white tabular-nums">
+                {approachingCount}
+              </p>
+            </div>
+            <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.06] p-3.5 text-center">
+              <p className="font-mono text-[10px] uppercase text-rose-300">
+                Overdue
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold text-rose-300 tabular-nums">
+                {overview.overdueCount}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#14B8A6]/25 bg-[#14B8A6]/10 p-3.5 text-center">
+              <p className="font-mono text-[10px] uppercase text-[#14B8A6]">
+                Completed
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold text-[#14B8A6] tabular-nums">
+                {overview.completedCount}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </section>

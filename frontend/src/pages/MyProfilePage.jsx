@@ -5,7 +5,6 @@ import {
   Award,
   CheckCircle2,
   Code2,
-  Database,
   Download,
   ExternalLink,
   FileText,
@@ -344,12 +343,10 @@ export function MyProfilePage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                  <Database className="h-3 w-3" />
-                  {isLoading
-                    ? 'Syncing profile with Flask + MySQL...'
-                    : hasExistingProfile
-                      ? 'Synced with Flask + MySQL'
-                      : 'Profile Setup Pending'}
+                  <User className="h-3 w-3" />
+                  {hasExistingProfile || isLoading
+                    ? 'Profile Overview'
+                    : 'Profile Setup Pending'}
                 </span>
                 {user?.username && (
                   <span className="font-mono text-[11px] text-slate-400">

@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { Navbar } from '../components/Navbar'
 import { HeroSection } from '../components/HeroSection'
-import { ProblemSection } from '../components/ProblemSection'
 import { FeaturesSection } from '../components/FeaturesSection'
 import { HowItWorksSection } from '../components/HowItWorksSection'
-import { AnalyticsShowcase } from '../components/AnalyticsShowcase'
+import { ApplicationPreviewSlider } from '../components/ApplicationPreviewSlider'
+import { CreativeVisualSection } from '../components/CreativeVisualSection'
 import { FinalCtaSection } from '../components/FinalCtaSection'
 import { Footer } from '../components/Footer'
 
@@ -20,13 +20,13 @@ export function HomePage() {
       <Navbar onOpenAccess={handleOpenAccess} />
       <main>
         <HeroSection onOpenAccess={handleOpenAccess} />
-        <ProblemSection />
         <FeaturesSection />
         <HowItWorksSection />
-        <AnalyticsShowcase />
+        <ApplicationPreviewSlider />
+        <CreativeVisualSection />
         <FinalCtaSection onOpenAccess={handleOpenAccess} />
       </main>
-      <Footer onOpenAccess={handleOpenAccess} />
+      <Footer />
     </div>
   )
 }

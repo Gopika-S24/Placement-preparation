@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { X, CheckCircle2, ArrowRight } from 'lucide-react'
-import { BrandMark } from './Navbar'
+import { BrandLogo } from './Navbar'
 
 export function AccessModal({ mode, onClose }) {
   const [email, setEmail] = useState('')
@@ -36,10 +36,7 @@ export function AccessModal({ mode, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <BrandMark />
-            <span className="text-sm font-semibold text-white">Cadence</span>
-          </div>
+          <BrandLogo />
           <button
             type="button"
             onClick={onClose}

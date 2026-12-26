@@ -1,105 +1,108 @@
-import { useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
-import { WORKFLOW_STEPS } from '../data/homepageData'
+import {
+  BarChart2,
+  ClipboardCheck,
+  TrendingUp,
+  UserPlus,
+} from 'lucide-react'
 import { Reveal } from './Reveal'
 
-export function HowItWorksSection() {
-  const [activeStep, setActiveStep] = useState(0)
-  const current = WORKFLOW_STEPS[activeStep]
+const STEPS = [
+  {
+    step: 'Step 01',
+    title: 'Set Up Your Profile',
+    description:
+      'Create your profile and add your academic details, skills, and coding profiles.',
+    icon: UserPlus,
+    accent: 'text-[#60A5FA]',
+    ring: 'border-[#3B82F6]/35 bg-[#3B82F6]/10',
+  },
+  {
+    step: 'Step 02',
+    title: 'Start Practicing',
+    description:
+      'Track DSA problems, aptitude tests, projects, and mock interviews.',
+    icon: ClipboardCheck,
+    accent: 'text-[#818CF8]',
+    ring: 'border-[#6366F1]/35 bg-[#6366F1]/10',
+  },
+  {
+    step: 'Step 03',
+    title: 'Monitor Your Progress',
+    description:
+      'View your preparation statistics, performance charts, and achievements.',
+    icon: BarChart2,
+    accent: 'text-[#14B8A6]',
+    ring: 'border-[#14B8A6]/35 bg-[#14B8A6]/10',
+  },
+  {
+    step: 'Step 04',
+    title: 'Improve and Achieve',
+    description:
+      'Identify areas for improvement, follow your goals, and prepare consistently for placements.',
+    icon: TrendingUp,
+    accent: 'text-[#34D399]',
+    ring: 'border-[#10B981]/35 bg-[#10B981]/10',
+  },
+]
 
+export function HowItWorksSection() {
   return (
     <section
       id="how-it-works"
-      className="border-b border-white/[0.07] bg-[#080C14] py-20 sm:py-28"
+      className="border-b border-white/[0.07] bg-[#070A10] py-20 sm:py-24"
     >
       <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
         <Reveal>
-          <div className="max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#14B8A6]">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[#14B8A6]">
               How It Works
-            </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">
-              Three steps from scattered effort to measurable readiness.
+            </span>
+            <h2 className="mt-4 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+              Four Simple Steps to Stay Placement Ready
             </h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-400 sm:text-base">
+              A clear, repeatable routine that turns daily effort into measurable
+              interview readiness.
+            </p>
           </div>
+        </Reveal>
 
-          {/* 3-Step Horizontal Architectural Rail */}
-          <div className="mt-12 grid gap-5 lg:grid-cols-3">
-            {WORKFLOW_STEPS.map((item, idx) => {
-              const isSelected = idx === activeStep
+        <div className="relative mt-14">
+          {/* Connecting Line on Desktop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-11 right-12 left-12 hidden h-px bg-gradient-to-r from-[#3B82F6]/40 via-[#8B5CF6]/40 to-[#14B8A6]/40 lg:block"
+          />
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((item, idx) => {
+              const Icon = item.icon
               return (
-                <button
-                  key={item.step}
-                  type="button"
-                  onClick={() => setActiveStep(idx)}
-                  className={`group relative flex flex-col justify-between rounded-xl border p-6 text-left transition-all duration-200 cursor-pointer ${
-                    isSelected
-                      ? 'border-[#2563EB]/60 bg-[#0D1424]'
-                      : 'border-white/[0.08] bg-[#0B101B] hover:border-white/[0.16]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`font-mono text-xs font-medium ${
-                          isSelected ? 'text-[#3B82F6]' : 'text-slate-500'
-                        }`}
+                <Reveal key={item.step} delay={idx * 70}>
+                  <div className="relative h-full rounded-2xl border border-white/[0.08] bg-[#0B101C] p-6 transition-colors duration-200 hover:border-white/20">
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        className={`relative z-10 inline-flex h-11 w-11 items-center justify-center rounded-xl border ${item.ring} ${item.accent}`}
                       >
-                        STEP {item.step}
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span className="rounded-md border border-white/[0.08] bg-[#080C15] px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-300">
+                        {item.step}
                       </span>
-                      <span
-                        className={`h-2 w-2 rounded-full transition-colors ${
-                          isSelected ? 'bg-[#14B8A6]' : 'bg-white/15'
-                        }`}
-                      />
                     </div>
-                    <h3 className="mt-4 text-lg font-semibold text-white">
+
+                    <h3 className="mt-5 text-base font-semibold tracking-tight text-white">
                       {item.title}
                     </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-                      {item.summary}
+                    <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                      {item.description}
                     </p>
                   </div>
-
-                  <div className="mt-6 flex items-center gap-2 font-mono text-[11px] text-slate-400">
-                    <span
-                      className={
-                        isSelected ? 'text-[#60A5FA]' : 'text-slate-500'
-                      }
-                    >
-                      {isSelected ? 'Inspecting output below' : 'Select step'}
-                    </span>
-                  </div>
-                </button>
+                </Reveal>
               )
             })}
           </div>
-
-          {/* Live Step Artifact Strip */}
-          <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#0A0E18] p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 text-[#14B8A6]" />
-                <span className="font-mono text-xs text-slate-200">
-                  Step {current.step} Output — {current.artifactLabel}
-                </span>
-              </div>
-              <span className="font-mono text-[11px] text-slate-500">
-                workspace telemetry preview
-              </span>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {current.artifactLines.map((line) => (
-                <div
-                  key={line}
-                  className="rounded-md border border-white/[0.06] bg-[#070A10] px-3.5 py-2.5 font-mono text-xs text-slate-300"
-                >
-                  {line}
-                </div>
-              ))}
-            </div>
-          </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   )

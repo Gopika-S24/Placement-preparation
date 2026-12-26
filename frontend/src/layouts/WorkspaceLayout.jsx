@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Award,
   BarChart3,
@@ -17,7 +17,7 @@ import {
   UserCog,
   X,
 } from 'lucide-react'
-import { BrandMark } from '../components/Navbar'
+import { BrandLogo } from '../components/Navbar'
 import { useAuth } from '../context/useAuth'
 
 const WORKSPACE_NAV_ITEMS = [
@@ -101,8 +101,7 @@ export function WorkspaceLayout({
   children,
 }) {
   const navigate = useNavigate()
-  const location = useLocation()
-  const { user, logout, profileCompleted } = useAuth()
+  const { user, logout } = useAuth()
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
@@ -174,10 +173,9 @@ export function WorkspaceLayout({
           <div className="flex flex-col overflow-y-auto p-4">
             <Link
               to="/"
-              className="flex items-center gap-2.5 px-2 py-1.5 text-sm font-semibold tracking-tight text-white"
+              className="flex items-center px-2 py-1.5"
             >
-              <BrandMark />
-              <span>Cadence</span>
+              <BrandLogo className="text-xl font-bold tracking-tight text-white sm:text-[22px]" />
               <span className="ml-auto rounded border border-white/[0.08] bg-[#0E1422] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
                 OS
               </span>
@@ -188,28 +186,6 @@ export function WorkspaceLayout({
                 Workspace
               </p>
               <SidebarNavList />
-            </div>
-          </div>
-
-          <div className="border-t border-white/[0.07] p-4">
-            <div className="rounded-xl border border-white/[0.07] bg-[#0B101C] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  Session Status
-                </span>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#14B8A6]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
-                  JWT Active
-                </span>
-              </div>
-              <p className="mt-1.5 truncate text-xs font-medium text-white">
-                {displayName}
-              </p>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                {profileCompleted === true
-                  ? 'Profile verified'
-                  : 'Profile status pending'}
-              </p>
             </div>
           </div>
         </aside>
@@ -231,10 +207,9 @@ export function WorkspaceLayout({
                 <div className="flex items-center justify-between px-1 pb-4">
                   <Link
                     to="/"
-                    className="flex items-center gap-2.5 text-sm font-semibold text-white"
+                    className="flex items-center"
                   >
-                    <BrandMark />
-                    <span>Cadence</span>
+                    <BrandLogo className="text-xl font-bold tracking-tight text-white sm:text-[22px]" />
                   </Link>
                   <button
                     type="button"
@@ -283,14 +258,9 @@ export function WorkspaceLayout({
                 </button>
 
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
-                      {title}
-                    </h1>
-                    <span className="hidden rounded border border-white/[0.08] bg-[#0B101C] px-2 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-block">
-                      {location.pathname}
-                    </span>
-                  </div>
+                  <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
+                    {title}
+                  </h1>
                   {subtitle && (
                     <p className="hidden truncate text-xs text-slate-400 sm:block">
                       {subtitle}

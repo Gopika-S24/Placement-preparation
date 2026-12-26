@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { BrandMark } from './Navbar'
+import { BrandLogo } from './Navbar'
 
 export function AuthLayout({ eyebrow, title, subtitle, children, footer }) {
   return (
@@ -15,10 +15,9 @@ export function AuthLayout({ eyebrow, title, subtitle, children, footer }) {
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5 sm:px-8">
           <Link
             to="/"
-            className="group flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white"
+            className="group flex items-center"
           >
-            <BrandMark />
-            <span>Cadence</span>
+            <BrandLogo />
           </Link>
 
           <Link

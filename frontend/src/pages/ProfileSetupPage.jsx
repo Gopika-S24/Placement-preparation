@@ -13,7 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { BrandMark } from '../components/Navbar'
+import { BrandLogo } from '../components/Navbar'
 import { useAuth } from '../context/useAuth'
 import {
   getProfile,
@@ -306,10 +306,9 @@ export function ProfileSetupPage() {
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5 sm:px-8">
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white"
+            className="flex items-center"
           >
-            <BrandMark />
-            <span>Cadence</span>
+            <BrandLogo />
           </Link>
 
           <div className="flex items-center gap-3">
