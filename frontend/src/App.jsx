@@ -1,11 +1,10 @@
-import { Routes, Route } from 'react-router-dom'
+import { Navigate, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { HomePage } from './pages/HomePage'
 import { RegistrationPage } from './pages/RegistrationPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfileSetupPage } from './pages/ProfileSetupPage'
-import { DashboardPage } from './pages/DashboardPage'
 import { DsaTrackerPage } from './pages/DsaTrackerPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { SkillsPage } from './pages/SkillsPage'
@@ -32,11 +31,7 @@ function App() {
         />
         <Route
           path="/dashboard"
-          element={
-            <ProtectedRoute requireProfileComplete>
-              <DashboardPage />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/analytics" replace />}
         />
         <Route
           path="/dsa"

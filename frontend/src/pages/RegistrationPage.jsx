@@ -19,7 +19,7 @@ export function RegistrationPage() {
 
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
-      navigate(profileCompleted === false ? '/profile-setup' : '/dashboard', {
+      navigate(profileCompleted === false ? '/profile-setup' : '/analytics', {
         replace: true,
       })
     }

@@ -26,7 +26,7 @@ export function LoginPage() {
       const target =
         profileCompleted === false
           ? '/profile-setup'
-          : location.state?.from?.pathname || '/dashboard'
+          : location.state?.from?.pathname || '/analytics'
       navigate(target, { replace: true })
     }
   }, [
@@ -78,7 +78,7 @@ export function LoginPage() {
       }
 
       if (result.profileCompleted === true) {
-        const destination = location.state?.from?.pathname || '/dashboard'
+        const destination = location.state?.from?.pathname || '/analytics'
         navigate(destination, { replace: true })
         return
       }

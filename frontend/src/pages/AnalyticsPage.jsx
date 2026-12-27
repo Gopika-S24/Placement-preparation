@@ -7,6 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
+import { useAuth } from '../context/useAuth'
 import { normalizeApiError } from '../services/api'
 import { getLiveAnalyticsBundle } from '../services/analyticsService'
 import { AnalyticsOverviewSection } from '../components/analytics/AnalyticsOverviewSection'
@@ -29,6 +30,7 @@ const MODULE_TABS = [
 ]
 
 export function AnalyticsPage() {
+  const { user } = useAuth()
   const [trendPeriod, setTrendPeriod] = useState('weekly')
   const [activeModule, setActiveModule] = useState('all')
   const [snapshot, setSnapshot] = useState(null)
@@ -44,7 +46,7 @@ export function AnalyticsPage() {
     } catch (err) {
       const normalized = normalizeApiError(err)
       setLoadError(
-        normalized.message || 'Unable to load analytics from Flask server.',
+        normalized.message || 'Unable to load dashboard analytics.',
       )
     } finally {
       setIsLoading(false)
@@ -59,7 +61,7 @@ export function AnalyticsPage() {
 
   return (
     <WorkspaceLayout
-      title="Analytics"
+      title="Dashboard & Analytics"
       subtitle="Monitor your placement preparation journey through progress insights, performance trends, and achievement statistics."
     >
       <div className="space-y-8">
@@ -86,19 +88,20 @@ export function AnalyticsPage() {
         {isLoading && !snapshot ? (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-[#0B101C] p-12 text-xs text-slate-400">
             <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" />
-            <span>Aggregating live placement analytics from MySQL...</span>
+            <span>Loading your placement dashboard and analytics...</span>
           </div>
         ) : snapshot ? (
           <>
             <AnalyticsOverviewSection
               snapshot={snapshot}
+              studentFallbackName={user?.full_name || user?.username || 'Student'}
               trendPeriod={trendPeriod}
               isLoading={isLoading}
               onTrendPeriodChange={setTrendPeriod}
               onRefresh={fetchAnalytics}
             />
 
-            {/* Readiness Breakdown Strip */}
+            {/* Section 3: Placement Preparation Analysis */}
             {snapshot.readiness?.categories?.length > 0 && (
               <section
                 aria-labelledby="analytics-readiness-heading"
@@ -107,24 +110,26 @@ export function AnalyticsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
                   <div>
                     <p className="font-mono text-[10px] uppercase tracking-wider text-[#14B8A6]">
-                      Weighted Methodology
+                      Weighted Readiness Breakdown
                     </p>
                     <h2
                       id="analytics-readiness-heading"
-                      className="mt-1 text-lg font-semibold text-white"
+                      className="mt-1 text-lg font-semibold text-white sm:text-xl"
                     >
-                      Placement Readiness Breakdown (
-                      {snapshot.readiness.placement_readiness_score} / 100 ·{' '}
-                      {snapshot.readiness.readiness_level})
+                      Placement Preparation Analysis
                     </h2>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Overall score: {snapshot.readiness.placement_readiness_score} / 100 ·{' '}
+                      {snapshot.readiness.readiness_level}
+                    </p>
                   </div>
                 </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {snapshot.readiness.categories.map((cat) => (
                     <div
                       key={cat.category}
-                      className="rounded-xl border border-white/[0.07] bg-[#080C15] p-4 text-xs"
+                      className="rounded-xl border border-white/[0.07] bg-[#080C15] p-4 text-xs transition-colors hover:border-white/[0.14]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-white">
@@ -134,7 +139,7 @@ export function AnalyticsPage() {
                           {cat.score} / {cat.max_score}
                         </span>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#14B8A6]"
                           style={{
@@ -142,7 +147,7 @@ export function AnalyticsPage() {
                           }}
                         />
                       </div>
-                      <p className="mt-2 font-mono text-[10px] text-slate-400">
+                      <p className="mt-2.5 font-mono text-[10px] text-slate-400">
                         {cat.details} (Weight {cat.weight}%)
                       </p>
                     </div>

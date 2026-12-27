@@ -107,22 +107,68 @@ function mapSkillsPanel(rawSkills = {}) {
   }
 }
 
+function computeProfileSectionSummary(profile = null, skillsCount = 0, fallbackPct = 0) {
+  if (!profile) {
+    return {
+      percentage: Math.round(Number(fallbackPct || 0)),
+      completedSections: 0,
+      totalSections: 4,
+      missingSection: fallbackPct >= 100 ? '' : 'Complete profile setup',
+    }
+  }
+  const hasPersonal = Boolean(profile.full_name && profile.email && profile.phone)
+  const hasAcademic = Boolean(
+    profile.college_name && profile.degree && profile.branch && profile.graduation_year,
+  )
+  const hasCodingOrLinks = Boolean(
+    profile.target_role || profile.preferred_language || profile.github_url || profile.leetcode_username,
+  )
+  const hasResumeOrSkills = Boolean(profile.resume_path || skillsCount > 0)
+
+  const sections = [
+    { label: 'Personal details', done: hasPersonal },
+    { label: 'Academic details', done: hasAcademic },
+    { label: 'Career & links', done: hasCodingOrLinks },
+    { label: 'Resume / skills', done: hasResumeOrSkills },
+  ]
+  const completedSections = sections.filter((s) => s.done).length
+  const missing = sections.find((s) => !s.done)?.label || ''
+  return {
+    percentage: Math.round(Number(fallbackPct || (completedSections / sections.length) * 100)),
+    completedSections,
+    totalSections: sections.length,
+    missingSection: missing,
+  }
+}
+
 export async function getLiveAnalyticsBundle(period = 'weekly') {
-  const [overviewRes, trendsRes, improvementsRes, readinessRes, projectsRes] =
-    await Promise.all([
-      apiClient.get('/api/analytics/overview'),
-      apiClient.get('/api/analytics/trends', {
-        params: { period, limit: period === 'monthly' ? 6 : 8 },
-      }),
-      apiClient.get('/api/analytics/improvements'),
-      apiClient.get('/api/analytics/readiness'),
-      apiClient.get('/api/projects', { params: { page: 1, per_page: 5 } }),
-    ])
+  const [
+    overviewRes,
+    trendsRes,
+    improvementsRes,
+    readinessRes,
+    projectsRes,
+    dashboardRes,
+    profileRes,
+  ] = await Promise.all([
+    apiClient.get('/api/analytics/overview'),
+    apiClient.get('/api/analytics/trends', {
+      params: { period, limit: period === 'monthly' ? 6 : 8 },
+    }),
+    apiClient.get('/api/analytics/improvements'),
+    apiClient.get('/api/analytics/readiness'),
+    apiClient.get('/api/projects', { params: { page: 1, per_page: 5 } }),
+    apiClient.get('/api/dashboard').catch(() => null),
+    apiClient.get('/api/profile').catch(() => null),
+  ])
 
   const overview = unwrapEnvelope(overviewRes.data) || {}
   const trends = unwrapEnvelope(trendsRes.data) || {}
   const improvements = unwrapEnvelope(improvementsRes.data) || {}
   const readiness = unwrapEnvelope(readinessRes.data) || {}
+  const dashboardData = dashboardRes ? unwrapEnvelope(dashboardRes.data) || {} : {}
+  const profileRaw = profileRes ? unwrapEnvelope(profileRes.data) || null : null
+  const profileObj = profileRaw?.profile || profileRaw
   const projRaw = unwrapEnvelope(projectsRes.data)
   const recentProjects = Array.isArray(projRaw?.items)
     ? projRaw.items
@@ -240,13 +286,40 @@ export async function getLiveAnalyticsBundle(period = 'weekly') {
   if (aptitude.overview.totalTests === 0) inactiveAreas.push('Aptitude')
   if (goals.overview.totalGoals === 0) inactiveAreas.push('Goals')
 
+  const welcomeRaw = dashboardData.welcome || {}
+  const profileCompletionPct = Number(
+    welcomeRaw.profile_completion_percentage ??
+      overview.profile_completion_percentage ??
+      0,
+  )
+  const profileSummary = computeProfileSectionSummary(
+    profileObj,
+    skills.overview.total,
+    profileCompletionPct,
+  )
+
   return {
+    welcome: {
+      studentName:
+        welcomeRaw.student_name ||
+        profileObj?.full_name ||
+        welcomeRaw.username ||
+        '',
+      department: welcomeRaw.department || profileObj?.branch || '',
+      graduationYear: welcomeRaw.graduation_year || profileObj?.graduation_year || '',
+      profileCompletionPercentage: Math.round(profileCompletionPct),
+    },
+    profileSummary,
     overviewCards: {
       dsaSolved: dsa.overview.solved,
       dsaTotal: dsa.overview.total,
+      dsaSolvedThisWeek: dsa.overview.solvedThisWeek,
       totalProjects: projects.overview.total,
       completedProjects: projects.overview.completed,
+      projectCompletionRate: projects.overview.completionRate,
       totalSkills: skills.overview.total,
+      skillCategoriesCovered: skills.overview.categoriesCovered,
+      advancedSkillsCount: skills.overview.advanced,
       totalInterviews: interviews.overview.total,
       avgInterviewScore: interviews.overview.averageOverall ?? 0,
       totalAptitudeTests: aptitude.overview.totalTests,
@@ -254,6 +327,7 @@ export async function getLiveAnalyticsBundle(period = 'weekly') {
       overallAptitudeAccuracy: aptitude.overview.overallAccuracy,
       totalGoals: goals.overview.totalGoals,
       completedGoals: goals.overview.completedCount,
+      goalCompletionPercentage: goals.overview.overallCompletionPercentage,
     },
     provenance: {
       totalRecordsCount,

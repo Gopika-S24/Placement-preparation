@@ -3,7 +3,6 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Award,
   BarChart3,
-  Bell,
   BrainCircuit,
   ChevronDown,
   Code2,
@@ -29,25 +28,6 @@ const WORKSPACE_NAV_ITEMS = [
   { label: 'Aptitude', to: '/aptitude', icon: BrainCircuit },
   { label: 'Goals', to: '/goals', icon: Target },
   { label: 'My Profile', to: '/profile', icon: UserCircle2 },
-]
-
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'notif-contract',
-    title: 'Flask & MySQL API connected',
-    detail:
-      'Your workspace modules are synced with your authenticated Flask API and MySQL database.',
-    time: 'System',
-    unread: true,
-  },
-  {
-    id: 'notif-profile',
-    title: 'Profile Setup ready',
-    detail:
-      'You can review or update your onboarding profile fields anytime from Profile Setup or My Profile.',
-    time: 'Onboarding',
-    unread: true,
-  },
 ]
 
 function SidebarNavList({ onItemClick }) {
@@ -105,14 +85,10 @@ export function WorkspaceLayout({
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
-  const [notifOpen, setNotifOpen] = useState(false)
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const profileMenuRef = useRef(null)
-  const notifMenuRef = useRef(null)
 
-  const unreadCount = notifications.filter((n) => n.unread).length
   const displayName = user?.full_name || user?.username || 'Student'
   const handleLabel = user?.username ? `@${user.username}` : 'Authenticated'
   const avatarInitial = displayName.charAt(0).toUpperCase()
@@ -122,7 +98,6 @@ export function WorkspaceLayout({
       if (e.key === 'Escape') {
         setMobileNavOpen(false)
         setProfileMenuOpen(false)
-        setNotifOpen(false)
       }
     }
     const handleClickOutside = (e) => {
@@ -131,9 +106,6 @@ export function WorkspaceLayout({
         !profileMenuRef.current.contains(e.target)
       ) {
         setProfileMenuOpen(false)
-      }
-      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
-        setNotifOpen(false)
       }
     }
 
@@ -148,7 +120,6 @@ export function WorkspaceLayout({
   const closeAllMenus = () => {
     setMobileNavOpen(false)
     setProfileMenuOpen(false)
-    setNotifOpen(false)
   }
 
   const handleLogout = async () => {
@@ -159,10 +130,6 @@ export function WorkspaceLayout({
     } finally {
       setIsLoggingOut(false)
     }
-  }
-
-  const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
   }
 
   return (
@@ -269,89 +236,12 @@ export function WorkspaceLayout({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 sm:gap-3">
-                {/* Notification Bell & Interface */}
-                <div ref={notifMenuRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotifOpen((prev) => !prev)
-                      setProfileMenuOpen(false)
-                    }}
-                    aria-label="Toggle notifications"
-                    aria-expanded={notifOpen}
-                    className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-[#0B101C] text-slate-300 transition-colors hover:border-white/20 hover:text-white cursor-pointer"
-                  >
-                    <Bell className="h-4 w-4" />
-                    {unreadCount > 0 && (
-                      <span
-                        aria-label={`${unreadCount} unread notifications`}
-                        className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#3B82F6] ring-2 ring-[#0B101C]"
-                      />
-                    )}
-                  </button>
-
-                  {notifOpen && (
-                    <div
-                      role="region"
-                      aria-label="Notifications"
-                      className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-white/[0.1] bg-[#0B101C] p-3 shadow-2xl"
-                    >
-                      <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-                        <span className="text-xs font-semibold text-white">
-                          Notifications
-                        </span>
-                        {unreadCount > 0 ? (
-                          <button
-                            type="button"
-                            onClick={markAllRead}
-                            className="font-mono text-[10px] text-[#60A5FA] hover:text-[#93C5FD] cursor-pointer"
-                          >
-                            Mark all read
-                          </button>
-                        ) : (
-                          <span className="font-mono text-[10px] text-slate-500">
-                            All caught up
-                          </span>
-                        )}
-                      </div>
-
-                      <ul className="mt-2 space-y-2">
-                        {notifications.map((item) => (
-                          <li
-                            key={item.id}
-                            className={`rounded-lg border p-2.5 text-xs ${
-                              item.unread
-                                ? 'border-[#2563EB]/30 bg-[#0E1629]'
-                                : 'border-white/[0.06] bg-[#080C15]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-medium text-slate-200">
-                                {item.title}
-                              </span>
-                              <span className="font-mono text-[10px] text-slate-500">
-                                {item.time}
-                              </span>
-                            </div>
-                            <p className="mt-1 leading-relaxed text-slate-400">
-                              {item.detail}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-
+              <div className="flex items-center">
                 {/* Student Profile Dropdown */}
                 <div ref={profileMenuRef} className="relative">
                   <button
                     type="button"
-                    onClick={() => {
-                      setProfileMenuOpen((prev) => !prev)
-                      setNotifOpen(false)
-                    }}
+                    onClick={() => setProfileMenuOpen((prev) => !prev)}
                     aria-label="Open student profile menu"
                     aria-expanded={profileMenuOpen}
                     className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B101C] py-1.5 pr-2.5 pl-1.5 text-xs transition-colors hover:border-white/20 cursor-pointer"

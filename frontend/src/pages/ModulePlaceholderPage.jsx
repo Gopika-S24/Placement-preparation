@@ -38,7 +38,7 @@ export function ModulePlaceholderPage({ title, description, endpoints = [] }) {
 
         <div className="mt-6">
           <Link
-            to="/dashboard"
+            to="/analytics"
             className="inline-flex items-center gap-2 rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#3B82F6]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

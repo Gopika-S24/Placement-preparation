@@ -454,7 +454,7 @@ export function ProfileSetupPage() {
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => navigate('/dashboard', { replace: true })}
+                    onClick={() => navigate('/analytics', { replace: true })}
                     className="inline-flex items-center gap-2 rounded-md bg-[#2563EB] px-4 py-2.5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors hover:bg-[#3B82F6] cursor-pointer"
                   >
                     <span>Continue to Dashboard</span>
