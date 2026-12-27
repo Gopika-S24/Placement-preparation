@@ -200,10 +200,10 @@ def _collect_student_context(student_id: int) -> dict:
                         "company": i.company_name,
                         "type": i.interview_type,
                         "date": i.interview_date.isoformat(),
-                        "improvement_areas": (i.improvement_areas or "")[:200],
+                        "improvement_areas": (i.improvement_notes or "")[:200],
                     }
                     for i in recent_interviews
-                    if i.improvement_areas
+                    if i.improvement_notes
                 ],
             },
             "Aptitude": {
@@ -712,8 +712,256 @@ def _call_gemini(prompt: str) -> tuple[str, str]:
     return text, model_name
 
 
+def _generate_fallback_plan(context: dict, duration_type: str) -> tuple[dict, str]:
+    """Generate a personalized weekly or monthly study plan from actual MySQL context."""
+    modules = context.get("modules") or {}
+    dsa = modules.get("DSA Tracker") or {}
+    proj = modules.get("Projects") or {}
+    skills = modules.get("Technical Skills") or {}
+    interviews = modules.get("Mock Interviews") or {}
+    aptitude = modules.get("Aptitude") or {}
+    goals = modules.get("Goals") or {}
+    readiness = context.get("readiness") or {}
+    recs = context.get("rule_based_recommendations") or []
+
+    unsolved = dsa.get("unsolved_samples") or []
+    dsa_topics = [t.get("topic") for t in (dsa.get("by_topic") or []) if t.get("topic")]
+    weak_apt_cats = sorted(
+        [c for c in (aptitude.get("by_category") or []) if float(c.get("accuracy_pct", 0)) < 75.0],
+        key=lambda x: float(x.get("accuracy_pct", 0)),
+    )
+    missing_skill_cats = skills.get("missing_categories") or []
+    active_projects = [
+        p for p in (proj.get("projects_list") or []) if p.get("status") != "Completed"
+    ]
+
+    module_status = [
+        {
+            "module": "DSA Tracker",
+            "status": "On Track" if dsa.get("total_solved", 0) >= 20 else ("Needs Focus" if dsa.get("has_records") else "Not Tracked"),
+            "note": f"{dsa.get('total_solved', 0)}/{dsa.get('total_problems', 0)} problems solved",
+        },
+        {
+            "module": "Projects",
+            "status": "On Track" if proj.get("completed_projects", 0) >= 2 else ("Needs Focus" if proj.get("has_records") else "Not Tracked"),
+            "note": f"{proj.get('completed_projects', 0)}/{proj.get('total_projects', 0)} projects completed",
+        },
+        {
+            "module": "Technical Skills",
+            "status": "On Track" if skills.get("total_skills", 0) >= 8 else ("Needs Focus" if skills.get("has_records") else "Not Tracked"),
+            "note": f"{skills.get('total_skills', 0)} skills tracked",
+        },
+        {
+            "module": "Mock Interviews",
+            "status": "On Track" if (interviews.get("average_overall_score") or 0) >= 7.5 else ("Needs Focus" if interviews.get("has_records") else "Not Tracked"),
+            "note": (
+                f"{interviews.get('total_interviews', 0)} rounds · avg {interviews.get('average_overall_score')}/10"
+                if interviews.get("has_records")
+                else "0 mock interviews recorded"
+            ),
+        },
+        {
+            "module": "Aptitude",
+            "status": "On Track" if aptitude.get("overall_accuracy_pct", 0) >= 75 else ("Needs Focus" if aptitude.get("has_records") else "Not Tracked"),
+            "note": f"{aptitude.get('total_tests', 0)} tests · {aptitude.get('overall_accuracy_pct', 0)}% accuracy",
+        },
+        {
+            "module": "Goals",
+            "status": "Needs Focus" if goals.get("overdue_goals", 0) > 0 else ("On Track" if goals.get("has_records") else "Not Tracked"),
+            "note": f"{goals.get('completed_goals', 0)}/{goals.get('total_goals', 0)} goals completed",
+        },
+    ]
+
+    weak_areas = []
+    if dsa.get("total_solved", 0) < 30:
+        weak_areas.append(
+            {
+                "area": "DSA Problem Volume",
+                "module": "DSA Tracker",
+                "current_status": f"{dsa.get('total_solved', 0)} problems solved so far",
+                "priority": "High",
+            }
+        )
+    if weak_apt_cats:
+        weakest = weak_apt_cats[0]
+        weak_areas.append(
+            {
+                "area": f"{weakest['category']} Accuracy",
+                "module": "Aptitude",
+                "current_status": f"{weakest['accuracy_pct']}% accuracy across {weakest['tests_count']} tests",
+                "priority": "High",
+            }
+        )
+    if not interviews.get("has_records") or (interviews.get("average_overall_score") or 0) < 7.0:
+        weak_areas.append(
+            {
+                "area": "Mock Interview Practice",
+                "module": "Mock Interviews",
+                "current_status": (
+                    f"Average score {interviews.get('average_overall_score')}/10"
+                    if interviews.get("has_records")
+                    else "No mock interviews logged yet"
+                ),
+                "priority": "Medium",
+            }
+        )
+    if goals.get("overdue_goals", 0) > 0:
+        weak_areas.append(
+            {
+                "area": "Overdue Goals",
+                "module": "Goals",
+                "current_status": f"{goals.get('overdue_goals', 0)} overdue goal(s)",
+                "priority": "High",
+            }
+        )
+
+    recommendations = [
+        {
+            "module": r.get("module") or "DSA Tracker",
+            "weak_area": r.get("title") or "Consistent Practice",
+            "why_needed": r.get("metric") or "Identified from your current preparation metrics.",
+            "recommended_topics": dsa_topics[:3] or ["Arrays", "Strings", "Hashing"],
+            "suggested_activities": [r.get("title") or "Complete targeted practice session"],
+            "priority": r.get("priority") or "Medium",
+        }
+        for r in recs[:4]
+    ]
+    if not recommendations:
+        recommendations.append(
+            {
+                "module": "DSA Tracker",
+                "weak_area": "Daily Problem Solving",
+                "why_needed": f"Current readiness score is {readiness.get('score', 0)}/100 ({readiness.get('level', 'Developing')}).",
+                "recommended_topics": dsa_topics[:3] or ["Arrays", "Strings", "Binary Search"],
+                "suggested_activities": ["Solve 2 medium DSA problems daily", "Take the Weekly Aptitude Challenge"],
+                "priority": "High",
+            }
+        )
+
+    dsa_focus_topic = dsa_topics[0] if dsa_topics else "Arrays & Hashing"
+    second_dsa_topic = dsa_topics[1] if len(dsa_topics) > 1 else "Strings & Two Pointers"
+    apt_focus = weak_apt_cats[0]["category"] if weak_apt_cats else "Quantitative Aptitude"
+    proj_focus = active_projects[0]["title"] if active_projects else "Portfolio Project"
+    skill_focus = missing_skill_cats[0] if missing_skill_cats else "Core CS & Backend Skills"
+
+    if duration_type == "weekly":
+        days_blueprint = [
+            ("DSA Tracker", [dsa_focus_topic], "Solve 2 DSA problems", unsolved[0]["title"] if unsolved else f"Practice 2 {dsa_focus_topic} problems"),
+            ("Aptitude", [apt_focus], "Timed aptitude drill", f"Complete a 20-question {apt_focus} set"),
+            ("Projects", ["Implementation & Git"], "Advance project milestone", f"Ship next feature milestone for {proj_focus}"),
+            ("DSA Tracker", [second_dsa_topic], "Medium difficulty practice", unsolved[1]["title"] if len(unsolved) > 1 else f"Solve 2 {second_dsa_topic} problems"),
+            ("Technical Skills", [skill_focus], "Skill revision & notes", f"Review and log progress in {skill_focus}"),
+            ("Mock Interviews", ["Technical & Behavioral"], "Simulate interview round", "Complete 1 timed mock interview and log feedback"),
+            ("Goals", ["Weekly Review"], "Audit weekly progress", "Update goal progress and take the Weekly Aptitude Challenge"),
+        ]
+        days = []
+        for idx, (mod, topics, daily_target, primary_title) in enumerate(days_blueprint, start=1):
+            days.append(
+                {
+                    "day_number": idx,
+                    "focus_module": mod,
+                    "topics": topics,
+                    "study_duration": "2 hours",
+                    "daily_target": daily_target,
+                    "expected_outcome": f"Measurable progress in {mod}",
+                    "activities": [
+                        {
+                            "title": primary_title,
+                            "module": mod,
+                            "duration": "75 min",
+                            "target": daily_target,
+                        },
+                        {
+                            "title": "Review mistakes & update tracker",
+                            "module": "Goals" if mod != "Goals" else "DSA Tracker",
+                            "duration": "30 min",
+                            "target": "Log notes and progress",
+                        },
+                    ],
+                }
+            )
+        return (
+            {
+                "title": f"Personalized 7-Day Placement Sprint (Readiness {readiness.get('score', 0)}/100)",
+                "summary": (
+                    f"Data-driven 7-day plan tailored to your {readiness.get('level', 'Developing')} "
+                    f"profile ({dsa.get('total_solved', 0)} DSA solved, {aptitude.get('overall_accuracy_pct', 0)}% aptitude accuracy)."
+                ),
+                "module_status": module_status,
+                "days": days,
+                "weak_areas": weak_areas,
+                "recommendations": recommendations,
+            },
+            "cadence-rule-engine",
+        )
+
+    phases = [
+        {
+            "phase_number": 1,
+            "title": "Week 1: Foundation and identification of weak areas",
+            "focus_summary": f"Close core gaps in {dsa_focus_topic} and {apt_focus}.",
+            "modules_covered": ["DSA Tracker", "Aptitude", "Goals"],
+            "weekly_milestone": "Establish daily practice cadence",
+            "measurable_target": "10 DSA problems + 2 aptitude sets",
+            "activities": [
+                {"title": f"Solve 10 {dsa_focus_topic} problems", "module": "DSA Tracker", "day_range": "Days 1–5", "target": "10 problems"},
+                {"title": f"Drill {apt_focus} accuracy", "module": "Aptitude", "day_range": "Days 3–7", "target": "2 practice tests"},
+            ],
+        },
+        {
+            "phase_number": 2,
+            "title": "Week 2: Strengthening concepts and consistent practice",
+            "focus_summary": f"Deepen {second_dsa_topic} and strengthen {skill_focus}.",
+            "modules_covered": ["DSA Tracker", "Technical Skills", "Aptitude"],
+            "weekly_milestone": "Raise medium-problem confidence",
+            "measurable_target": "12 DSA problems + 2 skills updated",
+            "activities": [
+                {"title": f"Practice {second_dsa_topic} patterns", "module": "DSA Tracker", "day_range": "Days 8–12", "target": "12 problems"},
+                {"title": f"Add & upgrade {skill_focus}", "module": "Technical Skills", "day_range": "Days 10–14", "target": "2 skills"},
+            ],
+        },
+        {
+            "phase_number": 3,
+            "title": "Week 3: Advanced practice, projects and interview preparation",
+            "focus_summary": f"Advance {proj_focus} and run structured mock interviews.",
+            "modules_covered": ["Projects", "Mock Interviews", "DSA Tracker"],
+            "weekly_milestone": "Ship project milestone and complete mock rounds",
+            "measurable_target": "1 project milestone + 2 mock interviews",
+            "activities": [
+                {"title": f"Complete next milestone on {proj_focus}", "module": "Projects", "day_range": "Days 15–19", "target": "1 milestone"},
+                {"title": "Complete 2 timed mock interviews", "module": "Mock Interviews", "day_range": "Days 17–21", "target": "2 interviews"},
+            ],
+        },
+        {
+            "phase_number": 4,
+            "title": "Week 4: Revision, mock tests and performance improvement",
+            "focus_summary": "Consolidate weak topics, complete Weekly Aptitude Challenge, and close goals.",
+            "modules_covered": ["Aptitude", "Goals", "Mock Interviews"],
+            "weekly_milestone": "Full placement-readiness check",
+            "measurable_target": "Weekly challenge + goal review",
+            "activities": [
+                {"title": "Take Weekly Aptitude Challenge & review solutions", "module": "Aptitude", "day_range": "Days 22–26", "target": "1 challenge"},
+                {"title": "Review overdue/active goals and update progress", "module": "Goals", "day_range": "Days 25–30", "target": "100% goal audit"},
+            ],
+        },
+    ]
+    return (
+        {
+            "title": f"Personalized 30-Day Placement Roadmap (Readiness {readiness.get('score', 0)}/100)",
+            "summary": (
+                f"Structured 4-phase roadmap built from your current records across all 6 modules."
+            ),
+            "module_status": module_status,
+            "phases": phases,
+            "weak_areas": weak_areas,
+            "recommendations": recommendations,
+        },
+        "cadence-rule-engine",
+    )
+
+
 def generate_and_save_study_plan(student_id: int, duration_type: str) -> dict:
-    """Build student context from MySQL, call Gemini AI, persist plan, and return it."""
+    """Build student context from MySQL, call Gemini AI (with safe fallback), persist plan, and return it."""
     norm_duration = str(duration_type or "").strip().lower()
     if norm_duration not in STUDY_PLAN_DURATIONS:
         raise ServiceError(
@@ -724,8 +972,13 @@ def generate_and_save_study_plan(student_id: int, duration_type: str) -> dict:
 
     context = _collect_student_context(student_id)
     prompt = _build_prompt(context, norm_duration)
-    raw_text, model_name = _call_gemini(prompt)
-    parsed = _extract_json_object(raw_text)
+    try:
+        raw_text, model_name = _call_gemini(prompt)
+        parsed = _extract_json_object(raw_text)
+    except ServiceError as exc:
+        if exc.status_code != 503:
+            raise
+        parsed, model_name = _generate_fallback_plan(context, norm_duration)
     normalized = _normalize_plan_payload(parsed, norm_duration, date.today())
 
     plan = StudyPlan(

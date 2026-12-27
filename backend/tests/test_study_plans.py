@@ -144,7 +144,10 @@ def test_generate_validation_and_missing_key(client, app):
         json={"duration_type": "weekly"},
         headers=headers,
     )
-    assert no_key_res.status_code == 503
+    assert no_key_res.status_code == 201
+    fallback_plan = no_key_res.get_json()["data"]["plan"]
+    assert fallback_plan["model_name"] == "cadence-rule-engine"
+    assert len(fallback_plan["plan_data"]["days"]) == 7
 
 
 def test_weekly_plan_lifecycle_and_user_isolation(client):

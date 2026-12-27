@@ -251,7 +251,13 @@ export function ProfileSetupPage() {
         try {
           setupResult = await submitProfileSetup(form)
         } catch (setupErr) {
-          if (setupErr?.response?.status === 409) {
+          const status = setupErr?.response?.status
+          const errData = setupErr?.response?.data || {}
+          const isAlreadySetupConflict =
+            status === 409 &&
+            !errData?.errors?.email &&
+            /already been set up/i.test(errData?.message || '')
+          if (isAlreadySetupConflict) {
             setupResult = await updateProfile(form)
           } else {
             throw setupErr
@@ -289,6 +295,9 @@ export function ProfileSetupPage() {
       setSubmitError(normalized.message)
       if (Object.keys(normalized.fieldErrors).length > 0) {
         setFieldErrors((prev) => ({ ...prev, ...normalized.fieldErrors }))
+        if (normalized.fieldErrors.email || normalized.fieldErrors.fullName || normalized.fieldErrors.phone) {
+          setCurrentStepIndex(0)
+        }
       }
     } finally {
       setIsSubmitting(false)
